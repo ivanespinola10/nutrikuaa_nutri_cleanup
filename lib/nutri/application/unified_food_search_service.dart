@@ -1,17 +1,25 @@
 import '../data/nutri_database.dart';
 import '../data/official_food_catalog.dart';
 import '../domain/food.dart';
+import 'food_catalog_mode.dart';
+import 'nutrikuaa_curated_foods.dart';
 import 'official_food_search_aliases.dart';
 
 class FoodSearchResults {
   final List<Food> professional;
+  final List<Food> curated;
   final List<Food> official;
 
-  const FoodSearchResults({required this.professional, required this.official});
+  const FoodSearchResults({
+    required this.professional,
+    this.curated = const [],
+    required this.official,
+  });
 
-  bool get isEmpty => professional.isEmpty && official.isEmpty;
+  bool get isEmpty =>
+      professional.isEmpty && curated.isEmpty && official.isEmpty;
 
-  List<Food> get combined => [...professional, ...official];
+  List<Food> get combined => [...professional, ...curated, ...official];
 }
 
 class UnifiedFoodSearchService {
@@ -31,6 +39,7 @@ class UnifiedFoodSearchService {
     int officialLimit = 50,
     bool includeProfessional = true,
     bool includeOfficial = true,
+    FoodCatalogMode catalogMode = FoodCatalogMode.usda,
   }) async {
     final trimmed = query.trim();
     final officialQuery = OfficialFoodSearchAliases.forOfficialCatalog(trimmed);
@@ -62,14 +71,34 @@ class UnifiedFoodSearchService {
       }
     }
 
+    List<Food> curated = <Food>[];
     List<Food> official = <Food>[];
+
     if (includeOfficial) {
       try {
-        official = await officialCatalog.search(
-          officialQuery,
-          limit: officialLimit,
-        );
+        if (catalogMode == FoodCatalogMode.nutrikuaa ||
+            catalogMode == FoodCatalogMode.both) {
+          curated = await officialCatalog.searchBySourceFoodIds(
+            officialQuery,
+            NutrikuaaCuratedFoods.sourceFoodIds,
+            limit: officialLimit,
+          );
+        }
+
+        if (catalogMode == FoodCatalogMode.usda ||
+            catalogMode == FoodCatalogMode.both) {
+          official = await officialCatalog.search(
+            officialQuery,
+            limit: officialLimit,
+          );
+          if (catalogMode == FoodCatalogMode.both) {
+            official = official
+                .where((food) => !NutrikuaaCuratedFoods.contains(food))
+                .toList();
+          }
+        }
       } catch (_) {
+        curated = const [];
         official = const [];
       }
     }
@@ -80,12 +109,24 @@ class UnifiedFoodSearchService {
         .whereType<String>()
         .toSet();
 
-    official = official.where((food) {
+    curated = _withoutSnapshots(curated, snapshotKeys);
+    official = _withoutSnapshots(official, snapshotKeys);
+
+    return FoodSearchResults(
+      professional: professional,
+      curated: curated,
+      official: official,
+    );
+  }
+
+  static List<Food> _withoutSnapshots(
+    List<Food> foods,
+    Set<String> snapshotKeys,
+  ) {
+    return foods.where((food) {
       final key = _sourceKey(food);
       return key == null || !snapshotKeys.contains(key);
     }).toList();
-
-    return FoodSearchResults(professional: professional, official: official);
   }
 
   static String? _sourceKey(Food food) {
