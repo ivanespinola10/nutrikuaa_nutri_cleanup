@@ -44,7 +44,7 @@ considerar el login un mecanismo de custodia de expedientes clínicos.
 
 ```powershell
 git fetch origin
-git switch --track origin/codex/nutri-tester-access-20260930
+git switch --track origin/feature/public-beta-freemium
 Copy-Item tester_firebase.example.json tester_firebase.local.json
 # Rellenar tester_firebase.local.json con los valores del proyecto y el correo.
 flutter pub get
@@ -52,7 +52,7 @@ dart run tools/setup_sqlite_web.dart
 flutter run -d chrome --web-port 8080 --dart-define-from-file=tester_firebase.local.json
 ```
 
-Si la rama ya existe localmente, usar `git switch codex/nutri-tester-access-20260930`
+Si la rama ya existe localmente, usar `git switch feature/public-beta-freemium`
 y `git pull --ff-only`. Para compilar, usar el mismo parámetro:
 
 ```powershell
