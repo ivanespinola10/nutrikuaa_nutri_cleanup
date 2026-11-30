@@ -4,18 +4,28 @@ import '../config/app_build_info.dart';
 
 import '../localization/nutri_i18n.dart';
 
+import '../application/food_catalog_mode.dart';
 import '../application/food_placement_service.dart';
+import '../application/nutrikuaa_curated_foods.dart';
 import '../application/nutrition_calculator.dart';
 import '../application/recipe_service.dart';
 import '../application/unified_food_search_service.dart';
 import '../domain/food.dart';
 import '../domain/nutrition/nutrient.dart';
 import '../domain/recipe.dart';
+import 'food_source_selector.dart';
 
 class RecipeEditorPage extends StatefulWidget {
   final bool embedded;
+  final FoodCatalogMode foodCatalogMode;
+  final ValueChanged<FoodCatalogMode>? onFoodCatalogModeChanged;
 
-  const RecipeEditorPage({super.key, this.embedded = false});
+  const RecipeEditorPage({
+    super.key,
+    this.embedded = false,
+    this.foodCatalogMode = FoodCatalogMode.nutrikuaa,
+    this.onFoodCatalogModeChanged,
+  });
 
   @override
   State<RecipeEditorPage> createState() => _RecipeEditorPageState();
@@ -52,11 +62,38 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
+  late FoodCatalogMode _localFoodCatalogMode;
+
+  FoodCatalogMode get _effectiveFoodCatalogMode =>
+      widget.onFoodCatalogModeChanged == null
+      ? _localFoodCatalogMode
+      : widget.foodCatalogMode;
 
   @override
   void initState() {
     super.initState();
+    _localFoodCatalogMode = widget.foodCatalogMode;
     _refreshRecipes();
+  }
+
+  @override
+  void didUpdateWidget(covariant RecipeEditorPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.foodCatalogMode != widget.foodCatalogMode &&
+        (_foodQuery.text.trim().isNotEmpty || !_foodResults.isEmpty)) {
+      _searchFoods();
+    }
+  }
+
+  void _changeFoodCatalogMode(FoodCatalogMode mode) {
+    if (widget.onFoodCatalogModeChanged != null) {
+      widget.onFoodCatalogModeChanged!(mode);
+      return;
+    }
+    setState(() => _localFoodCatalogMode = mode);
+    if (_foodQuery.text.trim().isNotEmpty || !_foodResults.isEmpty) {
+      _searchFoods();
+    }
   }
 
   @override
@@ -146,6 +183,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
       _foodQuery.text.trim(),
       professionalLimit: 20,
       officialLimit: 20,
+      catalogMode: _effectiveFoodCatalogMode,
     );
     if (!mounted) return;
     setState(() => _foodResults = results);
@@ -550,6 +588,12 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
               ),
             ),
             const SizedBox(height: 10),
+            FoodSourceSelector(
+              mode: _effectiveFoodCatalogMode,
+              onChanged: _changeFoodCatalogMode,
+              compact: true,
+            ),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -697,7 +741,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
       ),
       subtitle: Text(
         food.sourceType == FoodSourceType.officialDatabase
-            ? 'USDA · FDC ${food.sourceFoodId}'
+            ? '${NutrikuaaCuratedFoods.contains(food) ? 'Selección Nutrikuaa' : 'USDA'} · FDC ${food.sourceFoodId}'
             : NutriI18n.t('Biblioteca profesional'),
       ),
       trailing: FilledButton.tonal(
