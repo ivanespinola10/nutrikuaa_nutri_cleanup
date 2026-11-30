@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../application/food_catalog_mode.dart';
 import '../localization/nutri_i18n.dart';
 
 import 'document_workspace_page.dart';
@@ -29,6 +30,25 @@ class _NutriMainShellState extends State<NutriMainShell> {
   int? _plannerPlanId;
   int? _documentPatientId;
   int? _documentPlanId;
+  final _foodCatalogModeStore = FoodCatalogModeStore();
+  FoodCatalogMode _foodCatalogMode = FoodCatalogMode.nutrikuaa;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFoodCatalogMode();
+  }
+
+  Future<void> _loadFoodCatalogMode() async {
+    final mode = await _foodCatalogModeStore.load();
+    if (mounted) setState(() => _foodCatalogMode = mode);
+  }
+
+  void _changeFoodCatalogMode(FoodCatalogMode mode) {
+    if (_foodCatalogMode == mode) return;
+    setState(() => _foodCatalogMode = mode);
+    _foodCatalogModeStore.save(mode);
+  }
 
   void _planForPatient(int patientId) {
     _plannerPatientId = patientId;
@@ -208,6 +228,8 @@ class _NutriMainShellState extends State<NutriMainShell> {
                     children: [
                       WeeklyPlannerPage(
                         key: ValueKey('planner-$_dataEpoch'),
+                        foodCatalogMode: _foodCatalogMode,
+                        onFoodCatalogModeChanged: _changeFoodCatalogMode,
                         refreshToken: _plannerRefreshToken,
                         preferredPatientId: _plannerPatientId,
                         preferredPlanId: _plannerPlanId,
@@ -219,7 +241,11 @@ class _NutriMainShellState extends State<NutriMainShell> {
                         refreshToken: _patientRefreshToken,
                         onPlanForPatient: _planForPatient,
                       ),
-                      RecipeEditorPage(key: ValueKey('recipes-$_dataEpoch')),
+                      RecipeEditorPage(
+                        key: ValueKey('recipes-$_dataEpoch'),
+                        foodCatalogMode: _foodCatalogMode,
+                        onFoodCatalogModeChanged: _changeFoodCatalogMode,
+                      ),
                       DocumentWorkspacePage(
                         key: ValueKey('documents-$_dataEpoch'),
                         refreshToken: _documentRefreshToken,
@@ -229,6 +255,8 @@ class _NutriMainShellState extends State<NutriMainShell> {
                       ),
                       LibraryWorkspacePage(
                         key: ValueKey('library-$_dataEpoch'),
+                        foodCatalogMode: _foodCatalogMode,
+                        onFoodCatalogModeChanged: _changeFoodCatalogMode,
                       ),
                       SettingsWorkspacePage(
                         onDataRestored: _handleDataRestored,
@@ -248,6 +276,8 @@ class _NutriMainShellState extends State<NutriMainShell> {
             children: [
               WeeklyPlannerPage(
                 key: ValueKey('planner-$_dataEpoch'),
+                foodCatalogMode: _foodCatalogMode,
+                onFoodCatalogModeChanged: _changeFoodCatalogMode,
                 refreshToken: _plannerRefreshToken,
                 preferredPatientId: _plannerPatientId,
                 preferredPlanId: _plannerPlanId,
@@ -259,7 +289,11 @@ class _NutriMainShellState extends State<NutriMainShell> {
                 refreshToken: _patientRefreshToken,
                 onPlanForPatient: _planForPatient,
               ),
-              RecipeEditorPage(key: ValueKey('recipes-$_dataEpoch')),
+              RecipeEditorPage(
+                key: ValueKey('recipes-$_dataEpoch'),
+                foodCatalogMode: _foodCatalogMode,
+                onFoodCatalogModeChanged: _changeFoodCatalogMode,
+              ),
               DocumentWorkspacePage(
                 key: ValueKey('documents-$_dataEpoch'),
                 refreshToken: _documentRefreshToken,
@@ -267,7 +301,11 @@ class _NutriMainShellState extends State<NutriMainShell> {
                 preferredPlanId: _documentPlanId,
                 onEditPlan: _editDocumentPlan,
               ),
-              LibraryWorkspacePage(key: ValueKey('library-$_dataEpoch')),
+              LibraryWorkspacePage(
+                key: ValueKey('library-$_dataEpoch'),
+                foodCatalogMode: _foodCatalogMode,
+                onFoodCatalogModeChanged: _changeFoodCatalogMode,
+              ),
               SettingsWorkspacePage(
                 onDataRestored: _handleDataRestored,
                 onSettingsChanged: _handleSettingsChanged,
