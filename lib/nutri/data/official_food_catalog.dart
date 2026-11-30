@@ -68,6 +68,47 @@ class OfficialFoodCatalog {
     return foods;
   }
 
+  Future<List<Food>> searchBySourceFoodIds(
+    String query,
+    Set<String> sourceFoodIds, {
+    int limit = 50,
+  }) async {
+    if (sourceFoodIds.isEmpty || limit <= 0) return const [];
+
+    final db = await _open();
+    if (db == null) return const [];
+
+    final trimmed = query.trim();
+    final tokens = trimmed
+        .split(RegExp(r'[\s,;]+'))
+        .where((token) => token.isNotEmpty)
+        .toList();
+    final ids = sourceFoodIds.toList(growable: false);
+    final idPlaceholders = List.filled(ids.length, '?').join(', ');
+    final predicates = <String>['source_food_id IN ($idPlaceholders)'];
+    final args = <Object?>[...ids];
+
+    if (tokens.isNotEmpty) {
+      predicates.add(
+        List.filled(tokens.length, 'INSTR(LOWER(name), LOWER(?)) > 0')
+            .join(' AND '),
+      );
+      args.addAll(tokens);
+    }
+
+    final rows = await db.rawQuery(
+      'SELECT * FROM foods WHERE ${predicates.join(' AND ')} '
+      'ORDER BY $_sourceRankSql, name COLLATE NOCASE LIMIT ?',
+      [...args, limit],
+    );
+
+    final foods = <Food>[];
+    for (final row in rows) {
+      foods.add(await _hydrate(db, row));
+    }
+    return foods;
+  }
+
   Future<Food?> getBySourceFoodId(String sourceFoodId) async {
     final db = await _open();
     if (db == null) return null;
