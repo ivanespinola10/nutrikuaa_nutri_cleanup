@@ -17,8 +17,10 @@ privado. No escribir nombres de pacientes reales; usar alias de participante.
 
 «Durante 15 minutos, trabaja con una ficha **ficticia**. Crea a Ana Prueba,
 define una meta diaria de 1800 kcal y 90 g de proteínas como datos de ensayo,
-crea una semana, compón lunes, martes y miércoles con alimentos o recetas de
-tu elección, corrige la cantidad de uno de ellos y revisa el documento.
+crea una semana, prueba al menos dos fuentes de alimentos entre **Selección
+Nutrikuaa**, **USDA completo** y **Ambas**, compón lunes, martes y miércoles
+con alimentos o recetas de tu elección, corrige la cantidad de uno de ellos y
+revisa el documento.
 Guarda el PDF y muéstrame cómo lo compartirías sin enviarlo a una persona real.
 Si algo te confunde, dilo en voz alta. No estoy evaluando tus decisiones
 nutricionales.»
@@ -38,8 +40,10 @@ error es una acción que necesita deshacerse o corrección; anotar ubicación y
 consecuencia. `abandono` = no puede o decide no completar una etapa; registrar
 causa referida por el tester. `terminó_en_15m` sólo si completó todos los hitos
 sin ayuda operativa y con PDF correcto para el caso ficticio. Registrar
-incidentes técnicos separados de errores de navegación. Observar además si
-notó días vacíos, fuente del alimento, revisión energética y lista de compras.
+incidentes técnicos separados de errores de navegación. Observar además qué
+fuente eligió primero, si entendió que **Mi biblioteca** siempre se incluye,
+si distingue la selección curada del catálogo USDA completo, y si notó días
+vacíos, fuente del alimento, revisión energética y lista de compras.
 
 Tras las sesiones, calcular mediana de tiempo por hito, tasa de finalización
 y errores por etapa; listar patrones de abandono y reformular UI. No llamar a
