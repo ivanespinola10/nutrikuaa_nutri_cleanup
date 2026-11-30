@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../localization/nutri_i18n.dart';
 
+import '../application/food_catalog_mode.dart';
 import '../application/food_placement_service.dart';
+import '../application/nutrikuaa_curated_foods.dart';
 import '../application/meal_plan_service.dart';
 import '../application/offline_plan_assistant_service.dart';
 import '../application/patient_document_text.dart';
@@ -20,10 +22,13 @@ import '../domain/meal_plan.dart';
 import '../domain/nutrition/nutrient.dart';
 import '../domain/patient.dart';
 import '../domain/recipe.dart';
+import 'food_source_selector.dart';
 import 'offline_plan_assistant_sheet.dart';
 
 class WeeklyPlannerPage extends StatefulWidget {
   final int refreshToken;
+  final FoodCatalogMode foodCatalogMode;
+  final ValueChanged<FoodCatalogMode>? onFoodCatalogModeChanged;
   final int? preferredPatientId;
   final int? preferredPlanId;
   final VoidCallback? onCreatePatient;
@@ -32,6 +37,8 @@ class WeeklyPlannerPage extends StatefulWidget {
   const WeeklyPlannerPage({
     super.key,
     this.refreshToken = 0,
+    this.foodCatalogMode = FoodCatalogMode.nutrikuaa,
+    this.onFoodCatalogModeChanged,
     this.preferredPatientId,
     this.preferredPlanId,
     this.onCreatePatient,
@@ -100,10 +107,17 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
+  late FoodCatalogMode _localFoodCatalogMode;
+
+  FoodCatalogMode get _effectiveFoodCatalogMode =>
+      widget.onFoodCatalogModeChanged == null
+      ? _localFoodCatalogMode
+      : widget.foodCatalogMode;
 
   @override
   void initState() {
     super.initState();
+    _localFoodCatalogMode = widget.foodCatalogMode;
     _initialize();
   }
 
@@ -115,6 +129,23 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
         preferredPatientId: widget.preferredPatientId,
         preferredPlanId: widget.preferredPlanId,
       );
+    }
+    if (oldWidget.foodCatalogMode != widget.foodCatalogMode &&
+        !_recipeMode &&
+        (_query.text.trim().isNotEmpty || !_foodResults.isEmpty)) {
+      _search();
+    }
+  }
+
+  void _changeFoodCatalogMode(FoodCatalogMode mode) {
+    if (widget.onFoodCatalogModeChanged != null) {
+      widget.onFoodCatalogModeChanged!(mode);
+      return;
+    }
+    setState(() => _localFoodCatalogMode = mode);
+    if (!_recipeMode &&
+        (_query.text.trim().isNotEmpty || !_foodResults.isEmpty)) {
+      _search();
     }
   }
 
@@ -300,6 +331,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
       query,
       professionalLimit: 20,
       officialLimit: 20,
+      catalogMode: _effectiveFoodCatalogMode,
     );
     if (!mounted) return;
     setState(() => _foodResults = foods);
@@ -1195,6 +1227,14 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
               ],
             ),
             const SizedBox(height: 10),
+            if (!_recipeMode) ...[
+              FoodSourceSelector(
+                mode: _effectiveFoodCatalogMode,
+                onChanged: _changeFoodCatalogMode,
+                compact: true,
+              ),
+              const SizedBox(height: 10),
+            ],
             Row(
               children: [
                 Expanded(
@@ -1348,7 +1388,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
           ),
           subtitle: Text(
             food.sourceType == FoodSourceType.officialDatabase
-                ? 'USDA · FDC ${food.sourceFoodId}'
+                ? '${NutrikuaaCuratedFoods.contains(food) ? 'Selección Nutrikuaa' : 'USDA'} · FDC ${food.sourceFoodId}'
                 : NutriI18n.t('Biblioteca profesional'),
           ),
           trailing: OutlinedButton(
