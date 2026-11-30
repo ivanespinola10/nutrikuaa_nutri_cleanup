@@ -5,6 +5,12 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    function verifiedOwn(uid) {
+      return own(uid) &&
+        request.auth.token.email != null &&
+        request.auth.token.email_verified == true;
+    }
+
     function approved(uid) {
       return own(uid) &&
         exists(/databases/$(database)/documents/testers/$(uid)) &&
@@ -13,13 +19,29 @@ service cloud.firestore {
 
     match /testers/{uid} {
       allow get: if own(uid);
-      allow list, create, update, delete: if false;
+
+      allow create: if verifiedOwn(uid) &&
+        request.resource.data.keys().hasAll([
+          'approved', 'email', 'provider', 'requestedAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'approved', 'email', 'provider', 'requestedAt'
+        ]) &&
+        request.resource.data.approved == false &&
+        request.resource.data.email == request.auth.token.email &&
+        (
+          request.resource.data.provider == 'password' ||
+          request.resource.data.provider == 'google.com'
+        ) &&
+        request.resource.data.requestedAt == request.time;
+
+      allow list, update, delete: if false;
     }
 
     match /tester_consents/{uid}/versions/{version} {
       allow get: if approved(uid);
       allow create: if approved(uid) &&
-        version == 'beta-2026-09-30-v1' &&
+        version == 'beta-2026-11-30-v2' &&
         request.resource.data.keys().hasAll(['version', 'acceptedAt']) &&
         request.resource.data.keys().hasOnly(['version', 'acceptedAt']) &&
         request.resource.data.version == version &&
