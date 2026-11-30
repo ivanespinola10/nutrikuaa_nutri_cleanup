@@ -9,11 +9,14 @@ considerar el login un mecanismo de custodia de expedientes clínicos.
 ## Configuración inicial (proyecto `nutrikuaa-nutri`)
 
 1. En Firebase Console, entrar al proyecto **nutrikuaa-nutri**. En
-   Authentication → Sign-in method, habilitar **Email/Password**. No hay
-   formulario de alta pública en NutriKuaa.
+   Authentication → Sign-in method, habilitar **Email/Password** y **Google**.
+   El tester puede registrarse por sí mismo; el registro no concede acceso
+   hasta que Nutrikuaa apruebe la solicitud.
 2. Authentication → Settings → Authorized domains: verificar
    `nutrikuaa-nutri.web.app` y `localhost` para Chrome local. Si se usa otro
-   dominio, añadirlo. Configurar la plantilla del correo de restablecimiento.
+   dominio, añadirlo. En Authentication → Templates, personalizar las plantillas
+   de **verificación de correo** y **restablecimiento de contraseña** con la
+   marca y contacto de Nutrikuaa.
 3. Crear Cloud Firestore en modo producción. En el proyecto correcto, desplegar
    `firestore.rules` antes de enviar invitaciones:
 
@@ -30,15 +33,18 @@ considerar el login un mecanismo de custodia de expedientes clínicos.
    por uno **real y atendido**. No publicar un aviso con un contacto ficticio.
    La configuración web de Firebase no es una contraseña; no agregar cuentas
    administrativas o claves de servicio al repositorio.
-5. Authentication → Users: crear una cuenta Email/Password para **cada**
-   persona invitada. Identificar el UID creado. Firestore → `testers` → crear
-   un documento cuyo ID sea ese UID, con `approved` (boolean) = `true`.
-   Opcionalmente guardar `name` o `cohort` para ordenar el listado. No guardar
-   datos de pacientes en esta colección. Cada tester debe cambiar su clave
-   mediante **Recuperar acceso** en el login.
-6. Comprobar con un tester invitado y otro usuario no aprobado. El segundo
-   podrá autenticarse si tiene cuenta, pero verá acceso denegado y no podrá
-   escribir registros en Firestore.
+5. Enviar al nutricionista únicamente la URL de la beta. El tester elige
+   **Continuar con Google** o **correo y contraseña**. Si usa correo, Firebase
+   crea la cuenta y envía automáticamente el correo de verificación. Tras
+   verificar, la app crea `testers/{uid}` con `approved=false`, correo,
+   proveedor y fecha de solicitud.
+6. Firestore → `testers`: revisar la solicitud y cambiar únicamente
+   `approved` de `false` a `true` para aceptar al tester. No es necesario
+   crear usuarios, copiar UID ni entregar contraseñas manualmente. Para revocar,
+   volver a `approved=false` o deshabilitar la cuenta en Authentication.
+7. Comprobar con un tester aprobado y otro pendiente/no aprobado. El segundo
+   podrá autenticarse y verificar su correo, pero permanecerá en la pantalla
+   **Solicitud registrada** y no podrá abrir la base local de pacientes.
 
 ## VS Code / Chrome
 
@@ -83,11 +89,10 @@ beta. El código en GitHub no cambia la web por sí solo.
 
 ## Lista y revocación
 
-- Authentication → Users: listado de cuentas y correos. Firestore → `testers`:
-  estado `approved`. `tester_consents/{uid}/versions/beta-2026-09-30-v1`:
-  fecha de aceptación. `tester_activity/{uid}`: última entrada completada.
-  El correo queda en Authentication; Firestore sólo conserva UID, aprobación,
-  versión de consentimiento y marcas de tiempo.
+- Authentication → Users: listado de cuentas y proveedores. Firestore →
+  `testers`: correo verificado, proveedor, fecha de solicitud y estado
+  `approved`. `tester_consents/{uid}/versions/beta-2026-11-30-v2`: fecha
+  de aceptación. `tester_activity/{uid}`: última entrada completada.
 - Para revocar, poner `approved = false`; la sesión con conexión activa deja
   de mostrar el programa. También se puede deshabilitar la cuenta en Auth.
   Una pestaña desconectada o archivos locales del dispositivo no pueden
