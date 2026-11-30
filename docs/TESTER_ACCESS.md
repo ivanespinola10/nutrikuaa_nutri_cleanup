@@ -59,14 +59,27 @@ y `git pull --ff-only`. Para compilar, usar el mismo parámetro:
 flutter build web --release --dart-define-from-file=tester_firebase.local.json
 ```
 
-Con la configuración lista y tras aprobar el resultado en Chrome:
+Con la configuración lista y tras aprobar el resultado en Chrome, usar el
+script de despliegue protegido desde la rama `feature/public-beta-freemium`:
 
 ```powershell
-firebase deploy --only hosting:nutri --project nutrikuaa-nutri
+.\scripts\deploy_beta.ps1
 ```
 
-Ese comando reemplaza la web publicada. No ejecutarlo hasta decidir abrir la
-beta. El código en la PR no cambia la web por sí solo.
+El script exige un repositorio limpio, valida `tester_firebase.local.json`,
+ejecuta analyze/tests, prepara SQLite Web, compila con los valores locales y
+despliega `firestore:rules` y `hosting:nutri` al proyecto
+`nutrikuaa-nutri`. Usa la sesión activa de Firebase CLI; no almacena
+credenciales ni claves administrativas en GitHub.
+
+Para repetir únicamente el build y despliegue después de un QA ya aprobado:
+
+```powershell
+.\scripts\deploy_beta.ps1 -SkipTests
+```
+
+El despliegue reemplaza la web publicada. No ejecutarlo hasta decidir abrir la
+beta. El código en GitHub no cambia la web por sí solo.
 
 ## Lista y revocación
 
