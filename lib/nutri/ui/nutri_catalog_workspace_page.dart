@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../application/food_catalog_mode.dart';
 import '../application/food_library_service.dart';
+import '../application/nutrikuaa_curated_foods.dart';
 import '../application/unified_food_search_service.dart';
 import '../data/app_settings_repository.dart';
 import '../data/nutri_database.dart';
@@ -11,6 +13,7 @@ import '../domain/food.dart';
 import '../domain/nutrition/nutrient.dart';
 
 import 'food_import_button.dart';
+import 'food_source_selector.dart';
 
 const _nutrientFields = <(String, String, NutrientUnit)>[
   (NutrientCodes.energyKcal, 'Energía (kcal)', NutrientUnit.kilocalorie),
@@ -45,12 +48,18 @@ const _allergenLabels = <String, String>{
   'sulphites': 'Sulfitos',
 };
 
-enum _CatalogSourceFilter { all, professional, official }
 
 class NutriCatalogWorkspacePage extends StatefulWidget {
   final bool embedded;
+  final FoodCatalogMode foodCatalogMode;
+  final ValueChanged<FoodCatalogMode>? onFoodCatalogModeChanged;
 
-  const NutriCatalogWorkspacePage({super.key, this.embedded = false});
+  const NutriCatalogWorkspacePage({
+    super.key,
+    this.embedded = false,
+    this.foodCatalogMode = FoodCatalogMode.nutrikuaa,
+    this.onFoodCatalogModeChanged,
+  });
 
   @override
   State<NutriCatalogWorkspacePage> createState() =>
@@ -87,12 +96,19 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
   bool _showEditor = false;
   int _officialCount = 0;
   int _ownCount = 0;
-  _CatalogSourceFilter _sourceFilter = _CatalogSourceFilter.all;
 
   @override
   void initState() {
     super.initState();
     _initialize();
+  }
+
+  @override
+  void didUpdateWidget(covariant NutriCatalogWorkspacePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.foodCatalogMode != widget.foodCatalogMode && _privateReady) {
+      _runSearch();
+    }
   }
 
   @override
@@ -142,8 +158,7 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
         _query.text.trim(),
         professionalLimit: 25,
         officialLimit: 25,
-        includeProfessional: _sourceFilter != _CatalogSourceFilter.official,
-        includeOfficial: _sourceFilter != _CatalogSourceFilter.professional,
+        catalogMode: widget.foodCatalogMode,
       );
       if (mounted) setState(() => _results = result);
     } catch (error) {
@@ -635,37 +650,14 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
             'Elige qué base quieres consultar. Puedes cambiarla sin conexión.',
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ChoiceChip(
-                label: const Text('Todas'),
-                selected: _sourceFilter == _CatalogSourceFilter.all,
-                onSelected: (_) {
-                  setState(() => _sourceFilter = _CatalogSourceFilter.all);
-                  _runSearch();
-                },
-              ),
-              ChoiceChip(
-                label: const Text('Mi biblioteca'),
-                selected: _sourceFilter == _CatalogSourceFilter.professional,
-                onSelected: (_) {
-                  setState(
-                    () => _sourceFilter = _CatalogSourceFilter.professional,
-                  );
-                  _runSearch();
-                },
-              ),
-              ChoiceChip(
-                label: const Text('USDA'),
-                selected: _sourceFilter == _CatalogSourceFilter.official,
-                onSelected: (_) {
-                  setState(() => _sourceFilter = _CatalogSourceFilter.official);
-                  _runSearch();
-                },
-              ),
-            ],
+          FoodSourceSelector(
+            mode: widget.foodCatalogMode,
+            onChanged: (mode) {
+              widget.onFoodCatalogModeChanged?.call(mode);
+              if (widget.onFoodCatalogModeChanged == null) {
+                _runSearch();
+              }
+            },
           ),
           const SizedBox(height: 12),
           TextField(
@@ -690,11 +682,21 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
             ),
             ..._results.professional.map(_foodTile),
           ],
-          if (_results.official.isNotEmpty) ...[
+          if (_results.curated.isNotEmpty) ...[
             const SizedBox(height: 10),
             const Text(
-              'Catálogo USDA',
+              'Selección Nutrikuaa',
               style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            ..._results.curated.map(_foodTile),
+          ],
+          if (_results.official.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              widget.foodCatalogMode == FoodCatalogMode.both
+                  ? 'USDA completo · otros resultados'
+                  : 'USDA completo',
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             ..._results.official.map(_foodTile),
           ],
@@ -714,7 +716,12 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
     subtitle: Text(
       [
         if (food.brand != null) food.brand!,
-        if (food.isOfficial) 'USDA · FDC ' + (food.sourceFoodId ?? '-'),
+        if (food.isOfficial)
+          (NutrikuaaCuratedFoods.contains(food)
+                  ? 'Selección Nutrikuaa'
+                  : 'USDA') +
+              ' · FDC ' +
+              (food.sourceFoodId ?? '-'),
         if (food.sourceType == FoodSourceType.imported)
           'Base importada · ' + (food.sourceName ?? 'Sin nombre'),
         if (!food.isOfficial && food.sourceType != FoodSourceType.imported)
