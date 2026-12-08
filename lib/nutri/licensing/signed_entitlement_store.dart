@@ -10,7 +10,7 @@ class SignedEntitlementStore {
   final InstallationIdentityStore identityStore;
 
   SignedEntitlementStore({InstallationIdentityStore? identityStore})
-      : identityStore = identityStore ?? InstallationIdentityStore();
+      : identityStore = identityStore ?? const InstallationIdentityStore();
 
   LicenseEntitlementVerifier get _verifier => LicenseEntitlementVerifier(
         expectedProductId: NutriLicenseConfig.productId,
