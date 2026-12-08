@@ -17,7 +17,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -28,6 +28,20 @@ jobs:
 
       - name: Flutter version
         run: flutter --version
+
+      - name: Set up Node for licensing service
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Check licensing function syntax
+        run: |
+          node --check functions/index.js
+          node --check functions/lib/license_core.js
+
+      - name: Test licensing function core
+        run: node --test functions/test/*.test.js
+
 
       - name: Install dependencies
         run: flutter pub get
