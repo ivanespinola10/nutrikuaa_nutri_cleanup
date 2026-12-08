@@ -95,7 +95,7 @@ class _LicenseSettingsCardState extends State<LicenseSettingsCard> {
 
   Future<void> _deactivate() async {
     final key = await _promptLicenseKey('Desactivar esta instalación');
-    if (key == null || key.isEmpty) return;
+    if (key == null || key.isEmpty || !mounted) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
