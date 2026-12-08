@@ -1,68 +1,81 @@
-# Web y venta única: decisión de producto
+# Web, compra única y licenciamiento
 
-**Estado:** diseño para piloto privado. El checkout y el validador de licencias
-todavía no están implementados ni publicados.
+**Estado:** arquitectura de lanzamiento en desarrollo. Los pagos reales siguen
+bloqueados hasta completar QA y la aprobación comercial.
 
 ## Oferta V1
 
-- Nutricionista independiente o consultorio pequeño: pacientes, alimentos y
-  recetas propias, planes, cálculos, PDF y backup cifrado, sin límite artificial
-  de pacientes.
-- Pago único por profesional, propuesta de hasta dos dispositivos activados.
-- Uso permanente de la versión mayor comprada y trabajo local después de la
-  primera activación. Definir por escrito el plazo de soporte y la política de
-  futuras versiones mayores antes de cobrar.
-- La compra no exige un servicio cloud para guardar datos de pacientes.
+- Acceso gratuito inmediato, sin registro obligatorio.
+- Hasta tres pacientes activos en la versión gratuita.
+- Premium inicial: USD 30, pago único.
+- Sin suscripción ni publicidad.
+- Licencia sin vencimiento, con hasta tres activaciones.
+- Uso offline después de una activación válida.
+- Los datos de pacientes no se almacenan en Dodo Payments, Firebase ni en el
+  servicio de licencias.
 
-Los precios para validar, **no configurados en el checkout**, son USD 99 para
-piloto fundador y USD 149 estándar. Se revisan con entrevistas y ventas de
-prueba, considerando impuestos, comisiones y soporte.
+## Flujo de compra
 
-## Flujo de compra propuesto
+1. El profesional prueba Nutrikuaa Nutri sin crear una cuenta.
+2. Pulsa **Comprar Premium — USD 30**.
+3. La app abre el checkout oficial de Dodo Payments.
+4. Dodo procesa el pago y entrega la clave de licencia.
+5. El profesional introduce la clave en Nutrikuaa Nutri.
+6. El servicio de licencias valida la activación y el producto.
+7. Nutrikuaa guarda una autorización verificable para habilitar Premium offline.
 
-1. Demostración con datos ficticios y prueba privada en Chrome.
-2. Checkout de pago único en la cuenta Lemon Squeezy utilizada para Nutrikuaa
-   Pro, con **Nutri como producto y licencia separados**, desde una página
-   propia aprobada.
-3. Extender la función comercial de Pro en el mismo proyecto Firebase si su
-   código y permisos permiten separar productos; si no, añadir una función
-   mínima. Validar el webhook firmado de orden pagada y reembolsos, sin
-   almacenar fichas, recetas ni pacientes.
-4. Activación inicial por clave. El servicio verifica la clave con Lemon,
-   registra el número de dispositivos y entrega un permiso firmado que la app
-   puede verificar localmente. La clave privada de firma nunca entra en la app.
-5. El profesional sigue trabajando sin conexión continua. Reinstalación y
-   cambio de dispositivo tienen un procedimiento de recuperación claro.
+La redirección del checkout nunca se considera prueba suficiente de pago. Una
+licencia de otro producto Nutrikuaa debe rechazarse y, si una activación fue
+consumida durante esa comprobación, debe liberarse.
 
-La app web no puede prometer protección perfecta frente a copias del código:
-la licencia gestiona el acceso comercial sin impedir el uso sin conexión. No
-añadir llamadas a Lemon en cada apertura ni login obligatorio. Usar modo de
-prueba de Lemon para compra, activación, reembolso y pérdida de conexión antes
-de habilitar pagos reales.
+## Separación de responsabilidades
 
-Se reutiliza `nutrikuaa` y la cuenta Lemon de Pro para ahorrar operación; el
-producto, la licencia y el sitio Hosting de Nutri son distintos. La beta de
-testers usa Cloud Run con IAP temporal, sin instancias mínimas, y se elimina al
-terminar. Firebase Hosting comercial sólo se publica tras autorización, en un
-sitio secundario identificado por `hosting:nutri`; las cuotas de Hosting se
-comparten con Pro. El detalle de costos y despliegue está en
-`docs/PRIVATE_BETA_ARCHITECTURE.md`.
+La app no contiene claves privadas de Dodo ni claves privadas de firma. El
+cliente de licencias se mantiene separado de las reglas Free/Premium para poder
+cambiar de proveedor sin reescribir el producto.
+
+La configuración actual se suministra por build:
+
+- `NUTRI_DODO_PRODUCT_ID`
+- `NUTRI_DODO_CHECKOUT_URL`
+- `NUTRI_DODO_ENVIRONMENT` (por defecto `test`)
+- `NUTRI_ALLOW_LIVE_DODO` (por defecto `false`)
+
+El modo live debe permanecer bloqueado hasta la autorización comercial.
+
+## Offline y seguridad
+
+Una respuesta de activación de Dodo no se tratará por sí sola como una
+autorización offline. La autorización persistida debe ser resistente a
+modificaciones y verificable localmente. Para Web, donde el almacenamiento del
+navegador es manipulable por el propio cliente, se prioriza un permiso firmado
+por un servicio serverless mínimo y verificable con una clave pública incluida
+en la aplicación.
+
+La compra única no implica conexión permanente. Una falla temporal de red no
+debe convertir automáticamente una licencia válida en Free. Revocaciones,
+reembolsos y cambios de dispositivo requieren una política explícita que
+reconozca las limitaciones del funcionamiento offline.
 
 ## Distribución y privacidad
 
-La app de pago necesita un origen estable con HTTPS para la persistencia de
-Chrome. Los datos profesionales viven en SQLite local del navegador y el
-usuario debe exportar backups cifrados regularmente; borrar datos del sitio o
-usar otro navegador/dispositivo no los sincroniza. La política de privacidad,
-guía de respaldo, restauración y recuperación de licencia forman parte del
-lanzamiento. La página comercial pública y el checkout real requieren
-aprobación del propietario.
+La versión web usa almacenamiento local por origen. Los datos guardados en un
+dominio anterior no aparecen automáticamente en otro dominio; la transición se
+hace mediante exportación e importación de respaldo.
+
+Los backups cifrados, la restauración y la recuperación de licencia forman
+parte de los criterios de salida. Windows es la plataforma profesional
+instalable prioritaria junto con Web.
 
 ## Puertas de salida
 
-- Catálogo con fuente, versión, checksum y pruebas sobre el archivo distribuido.
-- Editar un alimento usado crea una nueva revisión sin cambiar planes previos.
-- Restauración cifrada verificada en Chrome y aviso sobre almacenamiento local.
-- Prueba completa paciente → plan → PDF → actualización → restauración.
-- Piloto privado observado con profesionales; soporte, términos de venta y
-  activación probados antes de configurar precio público.
+- CI verde: analyze, tests y build web release.
+- Acceso gratuito sin cuenta y onboarding local versionado.
+- Límite Free de tres pacientes activos sin borrar datos existentes.
+- PDF gratuito identificado y personalización reservada a Premium.
+- Activación, validación, desactivación y producto incorrecto probados.
+- Autorización Premium offline verificable.
+- Separación estricta entre test y live.
+- Backup/restore cifrado probado en instalación limpia.
+- Revisión de almacenamiento local, CSP y tráfico de red.
+- Dodo Test Mode E2E antes de cualquier pago real.
