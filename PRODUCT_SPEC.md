@@ -364,11 +364,12 @@ No se desarrollarán inicialmente:
 
 Modelo inicial:
 
-Compra única
-→ Lemon Squeezy
-→ licencia
-→ activación
-→ uso local.
+Compra única (USD 30 inicial)
+→ Dodo Payments
+→ licencia separada por producto
+→ hasta tres activaciones
+→ autorización local verificable
+→ uso offline sin login cotidiano.
 
 El software principal debe evitar costos variables elevados posteriores
 a la venta.
