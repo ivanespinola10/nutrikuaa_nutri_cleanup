@@ -57,7 +57,9 @@ test('Ed25519 entitlement can be verified and rejects tampering', () => {
   assert.deepEqual(verified, payload);
 
   const [payloadPart, signaturePart] = token.split('.');
-  const tampered = `${payloadPart.slice(0, -1)}A.${signaturePart}`;
+  const replacement = signaturePart[0] === 'A' ? 'B' : 'A';
+  const tamperedSignature = replacement + signaturePart.slice(1);
+  const tampered = `${payloadPart}.${tamperedSignature}`;
   assert.equal(
     verifyEntitlement(
       tampered,
