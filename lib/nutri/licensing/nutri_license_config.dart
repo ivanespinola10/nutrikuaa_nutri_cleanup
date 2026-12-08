@@ -11,6 +11,14 @@ class NutriLicenseConfig {
     'NUTRI_DODO_CHECKOUT_URL',
   );
 
+  static const String licenseServiceUrl = String.fromEnvironment(
+    'NUTRI_LICENSE_SERVICE_URL',
+  );
+
+  static const String licensePublicKeyBase64 = String.fromEnvironment(
+    'NUTRI_LICENSE_PUBLIC_KEY_BASE64',
+  );
+
   static const String environmentName = String.fromEnvironment(
     'NUTRI_DODO_ENVIRONMENT',
     defaultValue: 'test',
@@ -27,6 +35,11 @@ class NutriLicenseConfig {
     priceUsd: 30,
     maxActivations: 3,
   );
+
+  static bool get isActivationConfigured =>
+      productId.trim().isNotEmpty &&
+      licenseServiceUrl.trim().isNotEmpty &&
+      licensePublicKeyBase64.trim().isNotEmpty;
 
   static LicensingEnvironment get environment {
     switch (environmentName.trim().toLowerCase()) {
