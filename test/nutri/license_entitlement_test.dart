@@ -25,7 +25,8 @@ void main() {
   test('signed Premium entitlement verifies for product and installation', () async {
     final algorithm = Ed25519();
     final keyPair = await algorithm.newKeyPair();
-    final publicKey = await keyPair.extractPublicKey() as SimplePublicKey;
+    final extractedPublicKey = await keyPair.extractPublicKey();
+    final publicKey = extractedPublicKey as SimplePublicKey;
 
     const installationId = 'installation_1234567890';
     const productId = 'pdt_nutri';
@@ -74,7 +75,8 @@ void main() {
   test('tampered entitlement is rejected', () async {
     final algorithm = Ed25519();
     final keyPair = await algorithm.newKeyPair();
-    final publicKey = await keyPair.extractPublicKey() as SimplePublicKey;
+    final extractedPublicKey = await keyPair.extractPublicKey();
+    final publicKey = extractedPublicKey as SimplePublicKey;
 
     const installationId = 'installation_1234567890';
     final payload = <String, Object?>{
