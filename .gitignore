@@ -53,3 +53,9 @@ tester_firebase.local.json
 
 # Firebase CLI local cache
 .firebase/
+
+# Firebase Functions local dependencies and secrets
+functions/node_modules/
+functions/.env
+functions/.env.*
+functions/.secret.local
