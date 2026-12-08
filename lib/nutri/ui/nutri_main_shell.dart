@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../application/commercial_access.dart';
 import '../application/food_catalog_mode.dart';
 import '../localization/nutri_i18n.dart';
 
@@ -12,9 +13,18 @@ import 'weekly_planner_page.dart';
 import 'commercial_policy_dialog.dart';
 
 class NutriMainShell extends StatefulWidget {
-  const NutriMainShell({super.key, this.onSignOut});
+  const NutriMainShell({
+    super.key,
+    this.onSignOut,
+    this.initialIndex = 0,
+    this.access = const CommercialAccess.free(),
+    this.onAccessChanged,
+  });
 
   final Future<void> Function()? onSignOut;
+  final int initialIndex;
+  final CommercialAccess access;
+  final ValueChanged<CommercialAccess>? onAccessChanged;
 
   @override
   State<NutriMainShell> createState() => _NutriMainShellState();
@@ -36,6 +46,8 @@ class _NutriMainShellState extends State<NutriMainShell> {
   @override
   void initState() {
     super.initState();
+    final requested = widget.initialIndex;
+    _index = requested < 0 ? 0 : requested > 5 ? 5 : requested;
     _loadFoodCatalogMode();
   }
 
@@ -240,6 +252,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                         key: ValueKey('patients-$_dataEpoch'),
                         refreshToken: _patientRefreshToken,
                         onPlanForPatient: _planForPatient,
+                        access: widget.access,
                       ),
                       RecipeEditorPage(
                         key: ValueKey('recipes-$_dataEpoch'),
@@ -252,6 +265,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                         preferredPatientId: _documentPatientId,
                         preferredPlanId: _documentPlanId,
                         onEditPlan: _editDocumentPlan,
+                        access: widget.access,
                       ),
                       LibraryWorkspacePage(
                         key: ValueKey('library-$_dataEpoch'),
@@ -261,6 +275,8 @@ class _NutriMainShellState extends State<NutriMainShell> {
                       SettingsWorkspacePage(
                         onDataRestored: _handleDataRestored,
                         onSettingsChanged: _handleSettingsChanged,
+                        access: widget.access,
+                        onAccessChanged: widget.onAccessChanged,
                       ),
                     ],
                   ),
@@ -288,6 +304,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                 key: ValueKey('patients-$_dataEpoch'),
                 refreshToken: _patientRefreshToken,
                 onPlanForPatient: _planForPatient,
+                access: widget.access,
               ),
               RecipeEditorPage(
                 key: ValueKey('recipes-$_dataEpoch'),
@@ -300,6 +317,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                 preferredPatientId: _documentPatientId,
                 preferredPlanId: _documentPlanId,
                 onEditPlan: _editDocumentPlan,
+                access: widget.access,
               ),
               LibraryWorkspacePage(
                 key: ValueKey('library-$_dataEpoch'),
@@ -309,6 +327,8 @@ class _NutriMainShellState extends State<NutriMainShell> {
               SettingsWorkspacePage(
                 onDataRestored: _handleDataRestored,
                 onSettingsChanged: _handleSettingsChanged,
+                access: widget.access,
+                onAccessChanged: widget.onAccessChanged,
               ),
             ],
           ),
