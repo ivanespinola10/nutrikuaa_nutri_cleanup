@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class InstallationIdentityStore {
+  const InstallationIdentityStore();
+
   static const String _key = 'nutri_installation_id_v1';
 
   Future<String> getOrCreate() async {
