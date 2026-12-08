@@ -26,13 +26,13 @@ Nutrikuaa Nutri 1.0 is feature-frozen.
 
 ## Gate 3 — before payment
 - Production build without tester/Firebase gate.
-- Lemon Squeezy activation/validation/deactivation.
+- Dodo Payments activation/validation/deactivation in test mode.
 - Secure local license state.
 - Normal offline use after activation.
 
 ## Gate 4 — release
 - Windows installer/signing strategy.
 - Clean-PC install.
-- Lemon Squeezy Test Mode E2E.
+- Dodo Payments Test Mode E2E.
 - Offline restart, PDF, backup and restore.
 - Tag v1.0.0.
