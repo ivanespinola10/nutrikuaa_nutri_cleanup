@@ -12,6 +12,6 @@ void main() {
     expect(mainSource, isNot(contains('TesterFirebaseOptions')));
     expect(appSource, isNot(contains('TesterAccessGate')));
     expect(appSource, isNot(contains('TesterFirebaseOptions')));
-    expect(appSource, contains('NutriMainShell'));
+    expect(appSource, contains('LocalAccessGate'));
   });
 }
