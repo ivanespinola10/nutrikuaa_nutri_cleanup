@@ -1,20 +1,26 @@
 import 'package:flutter/material.dart';
 
 import '../application/backup_file.dart';
+import '../application/commercial_access.dart';
 import '../application/nutri_backup_service.dart';
 import '../config/app_build_info.dart';
 import '../data/app_settings_repository.dart';
 import '../domain/app_settings.dart';
 import '../localization/nutri_i18n.dart';
+import 'license_settings_card.dart';
 
 class SettingsWorkspacePage extends StatefulWidget {
   final VoidCallback onDataRestored;
   final VoidCallback onSettingsChanged;
+  final CommercialAccess access;
+  final ValueChanged<CommercialAccess>? onAccessChanged;
 
   const SettingsWorkspacePage({
     super.key,
     required this.onDataRestored,
     required this.onSettingsChanged,
+    this.access = const CommercialAccess.free(),
+    this.onAccessChanged,
   });
 
   @override
@@ -393,6 +399,11 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      LicenseSettingsCard(
+                        access: widget.access,
+                        onAccessChanged: widget.onAccessChanged,
+                      ),
+                      const SizedBox(height: 14),
                       _regionalCard(),
                       const SizedBox(height: 14),
                       _backupCard(),
