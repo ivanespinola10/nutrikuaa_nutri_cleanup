@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
+import '../application/commercial_access.dart';
 import '../application/meal_plan_service.dart';
 import '../application/plan_nutrition_service.dart';
 import '../application/plan_pdf_service.dart';
@@ -26,6 +27,7 @@ class DocumentWorkspacePage extends StatefulWidget {
   final int? preferredPatientId;
   final int? preferredPlanId;
   final void Function(int patientId, int planId)? onEditPlan;
+  final CommercialAccess access;
 
   const DocumentWorkspacePage({
     super.key,
@@ -33,6 +35,7 @@ class DocumentWorkspacePage extends StatefulWidget {
     this.preferredPatientId,
     this.preferredPlanId,
     this.onEditPlan,
+    this.access = const CommercialAccess.free(),
   });
 
   @override
@@ -387,6 +390,7 @@ class _DocumentWorkspacePageState extends State<DocumentWorkspacePage> {
         includeNutritionSummary: _includeNutrition,
         includeRecipeInstructions: _includeRecipeInstructions,
         settings: _settings,
+        access: widget.access,
       );
 
       if (!mounted) return;
