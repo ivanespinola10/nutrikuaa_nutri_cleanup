@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'nutri_main_shell.dart';
+import 'local_access_gate.dart';
 
 class NutrikuaaNutriApp extends StatelessWidget {
   const NutrikuaaNutriApp({super.key});
@@ -25,7 +25,7 @@ class NutrikuaaNutriApp extends StatelessWidget {
         ),
         cardTheme: const CardThemeData(elevation: 0, margin: EdgeInsets.zero),
       ),
-      home: const NutriMainShell(),
+      home: const LocalAccessGate(),
     );
   }
 }
