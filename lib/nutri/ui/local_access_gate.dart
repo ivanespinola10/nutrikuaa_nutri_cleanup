@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../application/commercial_access.dart';
 import '../application/commercial_consent_store.dart';
 import '../application/commercial_policy.dart';
 import '../config/app_build_info.dart';
+import '../licensing/license_activation_service.dart';
 import '../licensing/license_models.dart';
 import '../licensing/nutri_license_config.dart';
+import '../licensing/signed_entitlement_store.dart';
 import 'nutri_main_shell.dart';
 
 class LocalAccessGate extends StatefulWidget {
@@ -17,22 +20,34 @@ class LocalAccessGate extends StatefulWidget {
 
 class _LocalAccessGateState extends State<LocalAccessGate> {
   final CommercialConsentStore _consentStore = CommercialConsentStore();
+  late final SignedEntitlementStore _entitlementStore;
+  late final LicenseActivationService _licenseService;
 
   bool _loading = true;
   bool _accepted = false;
+  bool _licensingBusy = false;
   int _initialWorkspaceIndex = 0;
+  CommercialAccess _access = const CommercialAccess.free();
 
   @override
   void initState() {
     super.initState();
-    _loadConsent();
+    _entitlementStore = SignedEntitlementStore();
+    _licenseService = LicenseActivationService(
+      entitlementStore: _entitlementStore,
+    );
+    _loadLocalState();
   }
 
-  Future<void> _loadConsent() async {
+  Future<void> _loadLocalState() async {
     final accepted = await _consentStore.hasAcceptedCurrentPolicy();
+    final entitlement = await _entitlementStore.loadVerified();
     if (!mounted) return;
     setState(() {
       _accepted = accepted;
+      _access = entitlement == null
+          ? const CommercialAccess.free()
+          : const CommercialAccess.premium();
       _loading = false;
     });
   }
@@ -106,24 +121,68 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
     }
   }
 
-  void _showLicensePending() {
-    showDialog<void>(
+  Future<void> _activateExistingLicense() async {
+    if (!NutriLicenseConfig.isActivationConfigured) {
+      _message(
+        'La activación Premium todavía no está configurada en esta compilación.',
+      );
+      return;
+    }
+
+    final policyAccepted = await _confirmPolicy();
+    if (!policyAccepted || !mounted) return;
+
+    final controller = TextEditingController();
+    final licenseKey = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Activación Premium'),
-        content: const Text(
-          'La activación con clave se está integrando con persistencia local '
-          'segura. Esta compilación no guardará claves ni habilitará Premium '
-          'hasta completar esa protección.',
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Activar Premium'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: const InputDecoration(
+            labelText: 'Clave de licencia',
+            hintText: 'Pega la clave entregada por Dodo Payments',
+          ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Entendido'),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Activar'),
           ),
         ],
       ),
     );
+    controller.dispose();
+
+    if (licenseKey == null || licenseKey.trim().isEmpty || !mounted) return;
+
+    setState(() => _licensingBusy = true);
+    try {
+      await _licenseService.activate(licenseKey);
+      await _consentStore.acceptCurrentPolicy();
+      if (!mounted) return;
+      setState(() {
+        _access = const CommercialAccess.premium();
+        _accepted = true;
+      });
+    } catch (error) {
+      if (mounted) _message('No se pudo activar Premium: $error');
+    } finally {
+      if (mounted) setState(() => _licensingBusy = false);
+    }
+  }
+
+  void _handleAccessChanged(CommercialAccess access) {
+    if (!mounted) return;
+    setState(() => _access = access);
   }
 
   void _showPolicy() {
@@ -158,7 +217,11 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
     }
 
     if (_accepted) {
-      return NutriMainShell(initialIndex: _initialWorkspaceIndex);
+      return NutriMainShell(
+        initialIndex: _initialWorkspaceIndex,
+        access: _access,
+        onAccessChanged: _handleAccessChanged,
+      );
     }
 
     return Scaffold(
@@ -209,20 +272,25 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
                         const SizedBox(height: 18),
                       ],
                       FilledButton.icon(
-                        onPressed: () => _acceptAndOpen(),
+                        onPressed: _licensingBusy ? null : () => _acceptAndOpen(),
                         icon: const Icon(Icons.arrow_forward),
                         label: const Text('Empezar gratis'),
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton.icon(
-                        onPressed: _openCheckout,
+                        onPressed: _licensingBusy ? null : _openCheckout,
                         icon: const Icon(Icons.workspace_premium_outlined),
                         label: const Text('Comprar Premium — USD 30'),
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton(
-                        onPressed: _showLicensePending,
-                        child: const Text('Ya tengo una licencia'),
+                        onPressed:
+                            _licensingBusy ? null : _activateExistingLicense,
+                        child: Text(
+                          _licensingBusy
+                              ? 'Activando…'
+                              : 'Ya tengo una licencia',
+                        ),
                       ),
                       const SizedBox(height: 10),
                       TextButton.icon(
