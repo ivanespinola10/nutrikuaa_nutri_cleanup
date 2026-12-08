@@ -17,7 +17,7 @@ class LicenseActivationService {
     InstallationIdentityStore? identityStore,
     SignedEntitlementStore? entitlementStore,
   })  : client = client ?? http.Client(),
-        identityStore = identityStore ?? InstallationIdentityStore(),
+        identityStore = identityStore ?? const InstallationIdentityStore(),
         entitlementStore = entitlementStore ?? SignedEntitlementStore();
 
   Future<LicenseEntitlement> activate(String licenseKey) async {
