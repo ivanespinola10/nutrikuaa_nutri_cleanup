@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../application/commercial_consent_store.dart';
 import '../application/commercial_policy.dart';
 import '../config/app_build_info.dart';
+import '../licensing/license_models.dart';
 import '../licensing/nutri_license_config.dart';
 import 'nutri_main_shell.dart';
 
