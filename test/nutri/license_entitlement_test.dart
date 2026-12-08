@@ -12,7 +12,7 @@ void main() {
 
   test('installation identity is random, stable and non-invasive', () async {
     SharedPreferences.setMockInitialValues({});
-    final store = InstallationIdentityStore();
+    final store = const InstallationIdentityStore();
 
     final first = await store.getOrCreate();
     final second = await store.getOrCreate();
