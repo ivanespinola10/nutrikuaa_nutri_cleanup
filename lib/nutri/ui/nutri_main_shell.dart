@@ -12,9 +12,14 @@ import 'weekly_planner_page.dart';
 import 'commercial_policy_dialog.dart';
 
 class NutriMainShell extends StatefulWidget {
-  const NutriMainShell({super.key, this.onSignOut});
+  const NutriMainShell({
+    super.key,
+    this.onSignOut,
+    this.initialIndex = 0,
+  });
 
   final Future<void> Function()? onSignOut;
+  final int initialIndex;
 
   @override
   State<NutriMainShell> createState() => _NutriMainShellState();
@@ -36,6 +41,8 @@ class _NutriMainShellState extends State<NutriMainShell> {
   @override
   void initState() {
     super.initState();
+    final requested = widget.initialIndex;
+    _index = requested < 0 ? 0 : requested > 5 ? 5 : requested;
     _loadFoodCatalogMode();
   }
 
