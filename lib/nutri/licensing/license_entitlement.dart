@@ -49,6 +49,9 @@ class LicenseEntitlementVerifier {
     }
 
     final signatureBytes = _decodeBase64Url(parts[1]);
+    if (signatureBytes.length != 64) {
+      throw const FormatException('Invalid Ed25519 signature length.');
+    }
     final publicKey = SimplePublicKey(
       publicKeyBytes,
       type: KeyPairType.ed25519,

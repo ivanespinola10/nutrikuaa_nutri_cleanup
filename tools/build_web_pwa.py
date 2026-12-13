@@ -25,8 +25,8 @@ def main():
         if relative == "flutter_service_worker.js":
             continue
         entries[quote(relative, safe="/")] = hashlib.sha256(file.read_bytes()).hexdigest()
-    version = hashlib.sha256(json.dumps(entries, sort_keys=True).encode()).hexdigest()
     template = Path("tools/nutri_offline_worker.template.js").read_text(encoding="utf-8")
+    version = hashlib.sha256((template + json.dumps(entries, sort_keys=True)).encode()).hexdigest()
     worker = template.replace("__BUILD_ID__", version).replace("__ASSET_HASHES__", json.dumps(entries, sort_keys=True))
     (ROOT / WORKER).write_text(worker, encoding="utf-8")
     print(f"Offline build: {version[:12]}, {len(entries)} verified assets")

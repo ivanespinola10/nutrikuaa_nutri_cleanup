@@ -13,7 +13,7 @@ const origin = 'http://127.0.0.1:8080';
       if (/^https?:/.test(req.url()) && !req.url().startsWith(origin + '/')) external.push(req.url());
     });
     await page.goto(origin + '/', { waitUntil: 'load', timeout: 120000 });
-    await page.waitForFunction(() => window.nutriPwaStatus?.offlineReady === true, {timeout: 180000}, {timeout: 180000});
+    await page.waitForFunction(() => window.nutriPwaStatus?.offlineReady === true, null, {timeout: 180000});
     await page.waitForSelector('flutter-view, flt-glass-pane', { timeout: 120000 });
     assert.equal(external.length, 0, 'Unexpected external startup request: ' + external.join(', '));
     await page.close();

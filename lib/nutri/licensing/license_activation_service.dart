@@ -33,6 +33,9 @@ class LicenseActivationService {
 
   Future<bool> validate(String licenseKey) async {
     final json = await _request('validate', licenseKey);
+    if (json['valid'] is! bool) {
+      throw const FormatException('License service did not confirm validity.');
+    }
     final valid = json['valid'] == true;
     if (!valid) {
       await entitlementStore.clear();
@@ -40,9 +43,10 @@ class LicenseActivationService {
     }
 
     final token = json['token'];
-    if (token is String && token.trim().isNotEmpty) {
-      await entitlementStore.saveVerified(token);
+    if (token is! String || token.trim().isEmpty) {
+      throw const FormatException('License service did not return a signed entitlement.');
     }
+    await entitlementStore.saveVerified(token);
     return true;
   }
 

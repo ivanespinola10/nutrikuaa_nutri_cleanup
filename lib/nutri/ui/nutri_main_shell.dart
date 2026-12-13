@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../application/commercial_access.dart';
 import '../application/food_catalog_mode.dart';
+import '../config/app_build_info.dart';
 import '../localization/nutri_i18n.dart';
 
 import 'document_workspace_page.dart';
@@ -157,6 +158,23 @@ class _NutriMainShellState extends State<NutriMainShell> {
     );
   }
 
+  PreferredSizeWidget? _clinicalWarning() {
+    if (NutriBuildInfo.isProduction) return null;
+    return PreferredSize(
+      preferredSize: const Size.fromHeight(40),
+      child: Material(
+        color: Theme.of(context).colorScheme.tertiaryContainer,
+        child: const SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Center(child: Text('RC: solo pacientes ficticios. / Test data only. / Apenas dados fictícios.', textAlign: TextAlign.center)),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -165,6 +183,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
 
         if (desktop) {
           return Scaffold(
+            appBar: _clinicalWarning(),
             body: Row(
               children: [
                 NavigationRail(
@@ -287,6 +306,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
         }
 
         return Scaffold(
+          appBar: _clinicalWarning(),
           body: IndexedStack(
             index: _index,
             children: [

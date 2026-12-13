@@ -157,7 +157,7 @@ async function dodoRequest(path, payload, expectedStatus) {
     throw new HttpError(
       response.status >= 500 ? 503 : 400,
       String(json?.code || `DODO_${response.status}`),
-      String(json?.message || 'License provider rejected the request.'),
+      'License provider rejected the request.',
     );
   }
   return json;
@@ -355,7 +355,7 @@ async function validate({ licenseKey, recordId }) {
   const ref = db.collection(ACTIVATION_COLLECTION).doc(recordId);
   const snap = await ref.get();
   if (!snap.exists || snap.data().state !== 'active') {
-    return { valid: false };
+    throw new HttpError(404, 'ACTIVATION_NOT_FOUND', 'No active installation matches this key.');
   }
 
   const record = snap.data();
@@ -403,8 +403,14 @@ async function validate({ licenseKey, recordId }) {
 async function deactivate({ licenseKey, recordId }) {
   const ref = db.collection(ACTIVATION_COLLECTION).doc(recordId);
   const snap = await ref.get();
-  if (!snap.exists || snap.data().state !== 'active') {
+  if (!snap.exists) {
+    throw new HttpError(404, 'ACTIVATION_NOT_FOUND', 'No installation matches this key.');
+  }
+  if (snap.data().state === 'deactivated') {
     return { deactivated: true, already_inactive: true };
+  }
+  if (snap.data().state !== 'active') {
+    throw new HttpError(409, 'ACTIVATION_NOT_ACTIVE', 'The installation needs review before deactivation.');
   }
 
   const record = snap.data();
@@ -454,6 +460,8 @@ exports.nutriLicense = onRequest(
     }
 
     try {
+      // Enforce the environment guard for all operations, including cached activations.
+      dodoBaseUrl(dodoEnvironment.value(), allowLive.value());
       const input = normalizeRequest(req.body);
       const secret = hashSecret.value();
       const keyHash = licenseHash(secret, input.licenseKey);
@@ -494,7 +502,6 @@ exports.nutriLicense = onRequest(
 
       logger.error('Unhandled license service error.', {
         name: error?.name,
-        message: error?.message,
       });
       res.status(500).json({
         code: 'INTERNAL_ERROR',

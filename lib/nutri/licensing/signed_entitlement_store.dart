@@ -43,7 +43,9 @@ class SignedEntitlementStore {
       installationId: installationId,
     );
     final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(_tokenKey, token);
+    if (!await preferences.setString(_tokenKey, token)) {
+      throw StateError('Could not persist the verified entitlement.');
+    }
     return entitlement;
   }
 
