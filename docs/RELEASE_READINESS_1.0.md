@@ -38,3 +38,7 @@ Nutrikuaa Nutri 1.0 is feature-frozen.
 - Dodo Payments Test Mode E2E.
 - Offline restart, PDF, backup and restore.
 - Tag v1.0.0.
+
+## Clinical web encryption decision gate
+
+The current app uses sqflite_common_ffi_web 1.0.2 / sqlite3 2.9.4 / Dart 3.10.8. The isolated CI probe uses Dart 3.12.2, sqflite_common_ffi_web 1.3.2 and sqlite3 3.9.3 with sqlite3mc. The probe does not use or migrate actual app data. Encryption support is experimental: it must demonstrate correct-key reopen, rejection of wrong keys, ciphertext rather than a plaintext SQLite header or fixture, and coexistence with an unencrypted public catalog. A passing probe alone does not authorize real patient use. Subsequent product work must implement a user-held password, fail closed, verify migration/rollback, avoid a plaintext fallback, protect storage from multi-tab conflicts, and verify backups, offline unlock, CSP and recovery. Keep clinicalStorageEncrypted false until full acceptance.

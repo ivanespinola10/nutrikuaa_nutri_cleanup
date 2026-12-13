@@ -1,0 +1,9 @@
+name: nutrikuaa_clinical_cipher_probe
+publish_to: none
+environment:
+  sdk: '>=3.12.0 <4.0.0'
+dependencies:
+  sqflite_common_ffi_web: 1.3.2
+  sqflite_common: 2.5.18
+  sqlite3: 3.9.3
+  web: 1.1.1

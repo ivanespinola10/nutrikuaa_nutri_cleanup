@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   flutter-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout
@@ -78,6 +78,7 @@ jobs:
           NODE_PATH: /tmp/nutri-browser/node_modules
         run: |
           python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web &
+          for attempt in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
           node tools/web_offline_smoke.cjs
 
       - name: Keep private web build for protected beta deployment
@@ -92,3 +93,38 @@ jobs:
 
       - name: Test editorial localization review gate
         run: python3 tools/food_importer/test_review_localizations.py
+
+  clinical-encryption-probe:
+    # Isolated proof of compatibility; no patient data, no change to app dependencies.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.12.2'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build isolated SQLite encryption experiment
+        run: |
+          mkdir -p /tmp/nutri-cipher/web
+          cp tools/clinical_cipher_probe/pubspec.yaml.template /tmp/nutri-cipher/pubspec.yaml
+          cp tools/clinical_cipher_probe/probe.dart.template /tmp/nutri-cipher/web/probe.dart
+          cp tools/clinical_cipher_probe/index.html /tmp/nutri-cipher/web/index.html
+          cd /tmp/nutri-cipher
+          dart pub get
+          dart run sqflite_common_ffi_web:setup --sqlite3mc --force
+          dart compile js web/probe.dart -o web/probe.js
+          test -s web/sqlite3mc.wasm
+      - name: Install browser
+        run: |
+          npm install --prefix /tmp/nutri-browser --no-package-lock --no-audit --no-fund playwright@1.51.1
+          /tmp/nutri-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify encrypted storage and reopening with wrong and correct keys
+        env:
+          NODE_PATH: /tmp/nutri-browser/node_modules
+        run: |
+          python3 -m http.server 8091 --bind 127.0.0.1 --directory /tmp/nutri-cipher/web &
+          for attempt in {1..30}; do curl -fsS http://127.0.0.1:8091/ >/dev/null && break; sleep 1; done
+          node tools/clinical_cipher_probe/smoke.cjs
