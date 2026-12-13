@@ -187,7 +187,9 @@ class NutriBackupService {
     final cipherText = envelope['ciphertext'];
     final macText = envelope['mac'];
 
-    if (iterations is! num ||
+    if (iterations != _pbkdf2Iterations ||
+        envelope['kdf'] != 'PBKDF2-HMAC-SHA256' ||
+        envelope['cipher'] != 'AES-256-GCM' ||
         saltText is! String ||
         nonceText is! String ||
         cipherText is! String ||
@@ -200,9 +202,13 @@ class NutriBackupService {
     final cipher = base64Decode(cipherText);
     final mac = base64Decode(macText);
 
+    if (salt.length != 16 || nonce.length != 12 || mac.length != 16) {
+      throw const FormatException('Encrypted backup parameters are invalid.');
+    }
+
     final kdf = Pbkdf2(
       macAlgorithm: Hmac.sha256(),
-      iterations: iterations.toInt(),
+      iterations: _pbkdf2Iterations,
       bits: 256,
     );
     final secretKey = await kdf.deriveKey(

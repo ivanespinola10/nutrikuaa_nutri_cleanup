@@ -13,15 +13,17 @@ Nutrikuaa Nutri 1.0 is feature-frozen.
 - Imported/professional Spanish and Portuguese foods can be found from the
   assistant's English search terms.
 - Patient-facing USDA names use curated translations only.
-- Windows product identity is Nutrikuaa Nutri.
+- V1 commercial target: installable Web/PWA on Chrome and Edge. Native Windows builds are not release gates.
 - Firebase CLI cache is ignored.
 
 ## Gate 2 — before real clinical data
 - Definitive patient deletion with related local records: implemented in RC1.
 - Commercial privacy/terms dialog: implemented as product draft; legal review by market remains.
 - Firebase/tester runtime removed from the commercial release branch.
-- Protect the active Windows database at rest: pending.
-- Test encrypted backup/restore on a clean Windows install: pending.
+- Protect the active browser database at rest with user-controlled key handling: pending, blocks real clinical data.
+- Test encrypted backup/restore in a clean browser profile: pending.
+- Verify persistent storage request, explicit data-clearing warning, multi-tab behavior and recovery: pending.
+- Verify enforced CSP (initial candidate uses report-only) and offline PDF preview: pending.
 - Review runtime network traffic and dependencies: pending.
 
 ## Gate 3 — before payment
@@ -31,8 +33,8 @@ Nutrikuaa Nutri 1.0 is feature-frozen.
 - Normal offline use after activation.
 
 ## Gate 4 — release
-- Windows installer/signing strategy.
-- Clean-PC install.
+- Web/PWA only; no native installer or signing requirement.
+- Verify installability, cold offline navigation and offline catalog, plus functional restart with fictitious patient data.
 - Dodo Payments Test Mode E2E.
 - Offline restart, PDF, backup and restore.
 - Tag v1.0.0.

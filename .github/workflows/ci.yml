@@ -63,35 +63,32 @@ jobs:
         run: dart run tools/setup_sqlite_web.dart
 
       - name: Build web app
-        run: flutter build web --release
+        run: flutter build web --release --pwa-strategy=none --no-web-resources-cdn
+
+      - name: Generate verified offline cache
+        run: python3 tools/build_web_pwa.py
+
+      - name: Install browser smoke test dependencies
+        run: |
+          npm install --prefix /tmp/nutri-browser --no-package-lock --no-audit --no-fund playwright@1.51.1
+          /tmp/nutri-browser/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Verify cold offline restart in Chromium
+        env:
+          NODE_PATH: /tmp/nutri-browser/node_modules
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web &
+          node tools/web_offline_smoke.cjs
 
       - name: Keep private web build for protected beta deployment
         uses: actions/upload-artifact@v4
         with:
           name: nutrikuaa-nutri-web-${{ github.sha }}
           path: build/web/
-          retention-days: 7
+          retention-days: 14
 
       - name: Test offline USDA catalog builder
         run: python3 tools/food_importer/test_import_usda.py
 
       - name: Test editorial localization review gate
         run: python3 tools/food_importer/test_review_localizations.py
-
-  windows-release:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.38.9'
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      - run: flutter build windows --release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: nutrikuaa-nutri-windows-rc-${{ github.sha }}
-          path: build/windows/x64/runner/Release/
-          if-no-files-found: error
-          retention-days: 14

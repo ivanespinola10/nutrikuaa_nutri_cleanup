@@ -38,6 +38,8 @@ La configuración actual se suministra por build:
 
 - `NUTRI_DODO_PRODUCT_ID`
 - `NUTRI_DODO_CHECKOUT_URL`
+- `NUTRI_LICENSE_SERVICE_URL`
+- `NUTRI_LICENSE_PUBLIC_KEY_BASE64`
 - `NUTRI_DODO_ENVIRONMENT` (por defecto `test`)
 - `NUTRI_ALLOW_LIVE_DODO` (por defecto `false`)
 
@@ -64,8 +66,7 @@ dominio anterior no aparecen automáticamente en otro dominio; la transición se
 hace mediante exportación e importación de respaldo.
 
 Los backups cifrados, la restauración y la recuperación de licencia forman
-parte de los criterios de salida. Windows es la plataforma profesional
-instalable prioritaria junto con Web.
+parte de los criterios de salida. La plataforma comercial 1.0 será Web/PWA (Chrome y Edge). La distribución nativa Windows queda fuera del alcance. El cifrado de SQLite activo es una puerta obligatoria antes de expedientes reales; la persistencia del navegador no sustituye el cifrado ni el backup.
 
 ## Puertas de salida
 
@@ -79,3 +80,7 @@ instalable prioritaria junto con Web.
 - Backup/restore cifrado probado en instalación limpia.
 - Revisión de almacenamiento local, CSP y tráfico de red.
 - Dodo Test Mode E2E antes de cualquier pago real.
+
+## Build RC web
+
+Ejecutar `dart run tools/setup_sqlite_web.dart`, `flutter build web --release --pwa-strategy=none --no-web-resources-cdn` y `python3 tools/build_web_pwa.py`. El worker propio precarga exclusivamente recursos públicos del build y verifica SHA-256; las peticiones de licencia y los datos privados no se cachean. No activar live. La instalación requiere una primera carga online completa y suficiente espacio. Cerrar todas las pestañas para activar una nueva versión. El navegador puede negar la persistencia o perder sus datos si se borra el sitio: mantener copias cifradas externas. La política CSP se prueba primero en modo Report-Only; no implica que la protección esté cerrada.
