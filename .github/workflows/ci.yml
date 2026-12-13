@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/public-beta-freemium
+      - feature/local-first-dodo-launch
 
 concurrency:
   group: nutrikuaa-ci-${{ github.workflow }}-${{ github.ref }}
@@ -33,6 +34,12 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: '22'
+
+      - name: Install licensing dependencies
+        run: npm install --prefix functions --ignore-scripts --no-audit --no-fund
+
+      - name: Load licensing function
+        run: node -e "require('./functions/index.js')"
 
       - name: Check licensing function syntax
         run: |
@@ -70,3 +77,21 @@ jobs:
 
       - name: Test editorial localization review gate
         run: python3 tools/food_importer/test_review_localizations.py
+
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nutrikuaa-nutri-windows-rc-${{ github.sha }}
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: error
+          retention-days: 14

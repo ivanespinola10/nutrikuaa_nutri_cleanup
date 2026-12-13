@@ -38,8 +38,15 @@ class NutriLicenseConfig {
 
   static bool get isActivationConfigured =>
       productId.trim().isNotEmpty &&
-      licenseServiceUrl.trim().isNotEmpty &&
-      licensePublicKeyBase64.trim().isNotEmpty;
+      isSecureEndpoint(licenseServiceUrl) &&
+      licensePublicKeyBase64.trim().isNotEmpty &&
+      (environment == LicensingEnvironment.test || allowLiveEnvironment);
+
+  static bool isSecureEndpoint(String value) {
+    final uri = Uri.tryParse(value.trim());
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty;
+  }
 
   static LicensingEnvironment get environment {
     switch (environmentName.trim().toLowerCase()) {

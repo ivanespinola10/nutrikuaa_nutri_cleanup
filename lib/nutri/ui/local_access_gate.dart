@@ -110,7 +110,7 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
     }
 
     final uri = Uri.tryParse(rawUrl);
-    if (uri == null || !uri.hasScheme) {
+    if (uri == null || !NutriLicenseConfig.isSecureEndpoint(rawUrl)) {
       _message('El enlace de compra configurado no es válido.');
       return;
     }

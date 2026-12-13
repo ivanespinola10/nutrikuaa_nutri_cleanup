@@ -10,10 +10,14 @@ void main() {
       'scripts',
       'tools',
       'web',
+      'functions/lib',
+      'functions/test',
     ];
 
     const rootFiles = <String>[
       'README.md',
+      'functions/index.js',
+      'functions/package.json',
       'ARCHITECTURE.md',
       'PRODUCT_SPEC.md',
       'pubspec.yaml',
@@ -41,6 +45,12 @@ void main() {
     };
 
     const suspicious = <String>[
+      '\u00c3\u00a1',
+      '\u00c3\u00a9',
+      '\u00c3\u00ad',
+      '\u00c3\u00b3',
+      '\u00c3\u00ba',
+      '\u00c3\u00b1',
       'Ãƒ',
       'Ã‚',
       'â€¦',

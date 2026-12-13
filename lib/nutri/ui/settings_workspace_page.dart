@@ -35,7 +35,7 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
 
   String _languageCode = 'es';
   UnitSystem _unitSystem = UnitSystem.metric;
-  bool _encryptBackup = true;
+  static const bool _encryptBackup = true;
   bool _loading = true;
   bool _busy = false;
   String? _error;
@@ -531,16 +531,14 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _encryptBackup,
-              onChanged: _busy
-                  ? null
-                  : (value) => setState(() => _encryptBackup = value),
+              onChanged: null,
               title: Text(_t('Cifrar backup con contraseña')),
               subtitle: Text(
                 NutriI18n.languageCode == 'en'
-                    ? 'Recommended when the backup contains real patient data. The password is never stored.'
+                    ? 'Encryption is required for new backups. The password is never stored.'
                     : NutriI18n.languageCode == 'pt'
-                    ? 'Recomendado quando o backup contém dados reais de pacientes. A senha nunca é armazenada.'
-                    : 'Recomendado cuando el backup contiene datos reales de pacientes. La contraseña nunca se guarda.',
+                    ? 'A criptografia é obrigatória para novos backups. A senha nunca é armazenada.'
+                    : 'El cifrado es obligatorio para los nuevos backups. La contraseña nunca se guarda.',
               ),
             ),
             const SizedBox(height: 8),

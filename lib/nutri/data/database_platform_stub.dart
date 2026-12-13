@@ -1,5 +1,12 @@
+import 'dart:io';
+
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 Future<void> configureDatabasePlatform() async {
-  // Native platforms use sqflite's default database factory.
+  if (Platform.isWindows || Platform.isLinux) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
 }
 
 Future<void> recoverDatabasePlatform() async {
