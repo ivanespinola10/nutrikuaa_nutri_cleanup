@@ -14,4 +14,17 @@ void main() {
     expect(appSource, isNot(contains('TesterFirebaseOptions')));
     expect(appSource, contains('LocalAccessGate'));
   });
+
+  test('web clinical storage opens only through the local vault', () {
+    final database = File('lib/nutri/data/nutri_database.dart').readAsStringSync();
+    final platform = File('lib/nutri/data/database_platform_web.dart').readAsStringSync();
+    final app = File('lib/nutri/ui/nutri_app.dart').readAsStringSync();
+    expect(app, contains('ClinicalVaultGate'));
+    expect(database, contains('return await pending'));
+    expect(platform, contains('Clinical vault is locked.'));
+    expect(platform, contains('PRAGMA key'));
+    expect(platform, contains('sqlite3mc.wasm'));
+    expect(platform, contains('nutrikuaa_clinical_v1.db'));
+    // Source guard only; the browser integration test must prove real behavior.
+  });
 }

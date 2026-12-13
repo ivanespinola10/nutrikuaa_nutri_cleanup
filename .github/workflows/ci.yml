@@ -53,6 +53,14 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Record resolved dependency lock for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: nutrikuaa-resolved-pubspec-${{ github.sha }}
+          path: pubspec.lock
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 

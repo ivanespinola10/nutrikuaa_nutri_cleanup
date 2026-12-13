@@ -84,3 +84,7 @@ parte de los criterios de salida. La plataforma comercial 1.0 será Web/PWA (Chr
 ## Build RC web
 
 Ejecutar `dart run tools/setup_sqlite_web.dart`, `flutter build web --release --pwa-strategy=none --no-web-resources-cdn` y `python3 tools/build_web_pwa.py`. El worker propio precarga exclusivamente recursos públicos del build y verifica SHA-256; las peticiones de licencia y los datos privados no se cachean. No activar live. La instalación requiere una primera carga online completa y suficiente espacio. Cerrar todas las pestañas para activar una nueva versión. El navegador puede negar la persistencia o perder sus datos si se borra el sitio: mantener copias cifradas externas. La política CSP se prueba primero en modo Report-Only; no implica que la protección esté cerrada.
+
+## Transición desde la beta a la base cifrada
+
+Antes de actualizar el sitio beta, exportar un respaldo cifrado desde la versión anterior y verificar que su contraseña y restauración funcionen. La versión candidata usa una ruta privada nueva; no sobrescribe ni borra la base anterior. Tras desbloquear la nueva base, restaurar el respaldo y comparar pacientes, recetas, planes, perfil, PDF y configuraciones. No limpiar los datos del sitio para liberar la base antigua: eso también podría eliminar la nueva base y la autorización local. La eliminación selectiva de datos legados y la validación de recuperación son pendientes de aceptación. Mantener la beta y la versión candidata separadas hasta que se cierre la migración. Los expedientes reales están prohibidos durante RC.

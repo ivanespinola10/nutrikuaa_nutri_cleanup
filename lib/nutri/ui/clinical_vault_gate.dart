@@ -17,6 +17,7 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
   bool _loading = true;
+  bool _inspectionFailed = false;
   bool _exists = false;
   bool _legacy = false;
   bool _unlocked = false;
@@ -30,6 +31,7 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
   }
 
   Future<void> _inspect() async {
+    if (mounted) setState(() { _loading = true; _inspectionFailed = false; _error = null; });
     try {
       final exists = await clinicalVaultExists();
       final legacy = await legacyClinicalDatabaseExists();
@@ -39,12 +41,14 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
       if (!mounted) return;
       setState(() {
         _error = 'No se pudo verificar el almacenamiento local. No se abrirán expedientes.';
+        _inspectionFailed = true;
+        _loading = false;
       });
     }
   }
 
   Future<void> _unlock() async {
-    if (_busy) return;
+    if (_busy || _inspectionFailed || _loading) return;
     final password = _password.text;
     if (password.length < 12 || password.length > 256 ||
         (!_exists && password != _confirmation.text)) {
@@ -60,11 +64,17 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
       _confirmation.clear();
       if (mounted) setState(() => _unlocked = true);
     } catch (_) {
-      await NutriDatabase.instance.close();
-      clearClinicalVaultPassword();
+      try {
+        await NutriDatabase.instance.close();
+      } catch (_) {
+        // Keep the vault inaccessible until a full page reload.
+        _inspectionFailed = true;
+      } finally {
+        clearClinicalVaultPassword();
+      }
       // A first attempt might have created a file before a subsequent failure.
       // Never offer to overwrite it or fall back to plaintext.
-      try { _exists = await clinicalVaultExists(); } catch (_) {}
+      try { _exists = await clinicalVaultExists(); } catch (_) { _inspectionFailed = true; }
       if (mounted) setState(() => _error =
           'No se pudo desbloquear. Verifica la contraseña y cierra otras pestañas de Nutrikuaa Nutri. Tus datos no se eliminaron.');
     } finally {
@@ -111,6 +121,9 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
                 if (_loading) ...[
                   const SizedBox(height: 16),
                   const LinearProgressIndicator(),
+                ] else if (_inspectionFailed) ...[
+                  const SizedBox(height: 16),
+                  const Text('Cierra y vuelve a abrir esta página para volver a comprobar el almacenamiento.'),
                 ] else ...[
                   const SizedBox(height: 16),
                   TextField(controller: _password, obscureText: true,
