@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+
+import 'clinical_vault_gate.dart';
 
 import 'local_access_gate.dart';
 
@@ -25,7 +28,7 @@ class NutrikuaaNutriApp extends StatelessWidget {
         ),
         cardTheme: const CardThemeData(elevation: 0, margin: EdgeInsets.zero),
       ),
-      home: const LocalAccessGate(),
+      home: kIsWeb ? const ClinicalVaultGate() : const LocalAccessGate(),
     );
   }
 }

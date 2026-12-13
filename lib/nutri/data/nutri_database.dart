@@ -25,10 +25,29 @@ class NutriDatabase {
 
   final String? _databasePathOverride;
   Database? _database;
+  Future<Database>? _opening;
+
+  Future<Database> _openEncryptedWeb() async {
+    final db = await openClinicalDatabase(
+      version: databaseVersion,
+      onCreate: _createSchema,
+      onUpgrade: _upgradeSchema,
+    );
+    _database = db;
+    return db;
+  }
 
   Future<Database> get database async {
     final existing = _database;
     if (existing != null) return existing;
+    if (kIsWeb && _databasePathOverride == null) {
+      final pending = _opening ??= _openEncryptedWeb();
+      try {
+        return await pending;
+      } finally {
+        if (identical(_opening, pending)) _opening = null;
+      }
+    }
 
     final path =
         _databasePathOverride ??

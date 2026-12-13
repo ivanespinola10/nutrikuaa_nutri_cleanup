@@ -8,7 +8,7 @@ ROOT = Path("build/web")
 WORKER = "nutri_offline_worker.js"
 REQUIRED = (
     "index.html", "flutter_bootstrap.js", "main.dart.js", "manifest.json",
-    "nutri_pwa.js", "sqlite3.wasm", "sqflite_sw.js",
+    "nutri_pwa.js", "nutri_vault.js", "sqlite3.wasm", "sqlite3mc.wasm", "sqflite_sw.js",
     "assets/assets/data/nutrikuaa_foods.db",
     "assets/assets/data/food_db_manifest.json",
 )
@@ -22,7 +22,7 @@ def main():
         if not file.is_file() or file.name == WORKER or file.suffix == ".map":
             continue
         relative = file.relative_to(ROOT).as_posix()
-        if relative == "flutter_service_worker.js":
+        if relative == "flutter_service_worker.js" or any(part.startswith(".") for part in file.relative_to(ROOT).parts):
             continue
         entries[quote(relative, safe="/")] = hashlib.sha256(file.read_bytes()).hexdigest()
     template = Path("tools/nutri_offline_worker.template.js").read_text(encoding="utf-8")
