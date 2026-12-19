@@ -23,7 +23,9 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.44.2'
+          # Flutter 3.44 pins meta 1.18.0, incompatible with sqlite3's hooks.
+          # 3.50.3 uses meta ^1.19.0; keep the encrypted SQLite versions pinned.
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
 
@@ -103,7 +105,8 @@ jobs:
         run: python3 tools/food_importer/test_review_localizations.py
 
   clinical-encryption-probe:
-    # Isolated proof of compatibility; no patient data, no change to app dependencies.
+    # Independent historical compatibility proof with the original Dart SDK.
+    # Full app compatibility is checked by the flutter-tests job.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
