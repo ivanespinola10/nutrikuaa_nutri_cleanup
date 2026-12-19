@@ -43,7 +43,7 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo verificar el almacenamiento local. No se abrirán expedientes.';
+        _error = 'No se pudo verificar el almacenamiento local. Cierra otras pestañas de Nutrikuaa Nutri. No se abrirán expedientes.';
         _inspectionFailed = true;
         _loading = false;
       });
@@ -87,6 +87,8 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
       // A first attempt might have created a file before a subsequent failure.
       // Never offer to overwrite it or fall back to plaintext.
       try { _exists = await clinicalVaultExists(); } catch (_) { _inspectionFailed = true; }
+      _password.clear();
+      _confirmation.clear();
       if (mounted) setState(() => _error =
           'No se pudo desbloquear. Verifica la contraseña y cierra otras pestañas de Nutrikuaa Nutri. Tus datos no se eliminaron.');
     } finally {

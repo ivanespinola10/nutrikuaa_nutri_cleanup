@@ -25,6 +25,12 @@ void main() {
     expect(platform, contains('PRAGMA key'));
     expect(platform, contains('sqlite3mc.wasm'));
     expect(platform, contains('nutrikuaa_clinical_v1.db'));
+    expect(platform, contains('singleInstance: true'));
+    expect(platform, isNot(contains('singleInstance: false')));
+    expect(platform, contains('forceAsBasicWorker: true'));
+    expect(platform, contains('await _requireClinicalLock();'));
+    expect(platform, contains('if (!authenticated)'));
+    expect(platform, contains('Clinical database authentication failed.'));
     // Source guard only; the browser integration test must prove real behavior.
   });
 }
