@@ -53,7 +53,9 @@ jobs:
 
 
       - name: Install dependencies
-        run: flutter pub get
+        run: |
+          flutter pub get
+          git diff --exit-code -- pubspec.lock
 
       - name: Record resolved dependency lock for review
         uses: actions/upload-artifact@v4
@@ -73,7 +75,7 @@ jobs:
         run: dart run tools/setup_sqlite_web.dart
 
       - name: Build web app
-        run: flutter build web --release --pwa-strategy=none --no-web-resources-cdn
+        run: flutter build web --release --pwa-strategy=none --no-web-resources-cdn --dart-define=NUTRI_CLINICAL_QA_LOGS=true
 
       - name: Generate verified offline cache
         run: python3 tools/build_web_pwa.py
@@ -91,10 +93,19 @@ jobs:
           for attempt in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
           node tools/web_offline_smoke.cjs
 
-      - name: Keep private web build for protected beta deployment
+      - name: Record synthetic browser failure screenshot
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: nutrikuaa-nutri-web-${{ github.sha }}
+          name: nutrikuaa-vault-smoke-failure-${{ github.sha }}
+          path: /tmp/nutri-browser/vault-smoke-failure.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Keep private web QA build (synthetic data only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nutrikuaa-nutri-web-qa-${{ github.sha }}
           path: build/web/
           retention-days: 14
 

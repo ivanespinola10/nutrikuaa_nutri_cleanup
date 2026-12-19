@@ -6,6 +6,9 @@ import '../data/nutri_database.dart';
 import '../localization/nutri_i18n.dart';
 import 'local_access_gate.dart';
 
+const _clinicalQaLogs = bool.fromEnvironment('NUTRI_CLINICAL_QA_LOGS');
+void _qa(String phase) { if (_clinicalQaLogs) debugPrint('NUTRI_QA vault $phase'); }
+
 class ClinicalVaultGate extends StatefulWidget {
   const ClinicalVaultGate({super.key});
 
@@ -52,18 +55,27 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
     final password = _password.text;
     if (password.length < 12 || password.length > 256 ||
         (!_exists && password != _confirmation.text)) {
+      _qa('input-rejected');
       setState(() => _error = 'Utiliza entre 12 y 256 caracteres y confirma la contraseña al crear la base.');
       return;
     }
     setState(() { _busy = true; _error = null; });
+    String phase = 'lock';
     try {
+      _qa('lock-start');
       await configureClinicalVault(password);
+      phase = 'open-settings';
+      _qa('open-settings-start');
       final settings = await AppSettingsRepository().load();
+      phase = 'apply-settings';
+      _qa('open-settings-complete');
       NutriI18n.setLanguage(settings.languageCode);
       _password.clear();
       _confirmation.clear();
       if (mounted) setState(() => _unlocked = true);
-    } catch (_) {
+    } catch (error) {
+      // Never log exception messages: database failures may contain SQL or keys.
+      _qa('$phase-failed (${error.runtimeType})');
       try {
         await NutriDatabase.instance.close();
       } catch (_) {
