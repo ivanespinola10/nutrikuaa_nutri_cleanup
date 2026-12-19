@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -1268,6 +1269,38 @@ void main() {
 
     expect(bytes.length, greaterThan(1000));
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+  });
+
+  test('incomplete current backup is rejected before deleting local data', () async {
+    final patients = PatientRepository();
+    await patients.create(Patient(firstName: 'Keep', lastName: 'Patient'));
+    final backup = NutriBackupService();
+    final original = await backup.exportBackup();
+    final payload = jsonDecode(utf8.decode(original)) as Map<String, dynamic>;
+    (payload['tables'] as Map<String, dynamic>).remove('patients');
+    final incomplete = Uint8List.fromList(utf8.encode(jsonEncode(payload)));
+
+    await expectLater(backup.inspect(incomplete), throwsFormatException);
+    await expectLater(backup.restoreBackup(incomplete), throwsFormatException);
+    final remaining = await patients.search('', activeOnly: false);
+    expect(remaining.single.displayName, 'Keep Patient');
+  });
+
+  test('version two backup remains restorable without new history tables', () async {
+    final patients = PatientRepository();
+    await patients.create(Patient(firstName: 'Legacy', lastName: 'Patient'));
+    final backup = NutriBackupService();
+    final payload = jsonDecode(utf8.decode(await backup.exportBackup()))
+        as Map<String, dynamic>;
+    payload['backup_version'] = 2;
+    final tables = payload['tables'] as Map<String, dynamic>;
+    tables.remove('patient_encounters');
+    tables.remove('patient_observations');
+    final legacy = Uint8List.fromList(utf8.encode(jsonEncode(payload)));
+    final result = await backup.restoreBackup(legacy);
+    expect(result.patientCount, 1);
+    expect((await patients.search('', activeOnly: false)).single.displayName,
+        'Legacy Patient');
   });
 
   test('V0.8.1 encrypted backup round-trip rejects wrong password', () async {

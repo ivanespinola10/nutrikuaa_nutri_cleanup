@@ -325,7 +325,7 @@ class _OfflinePlanAssistantSheetState extends State<OfflinePlanAssistantSheet> {
                                 : const Icon(Icons.auto_awesome),
                             label: Text(
                               _generating
-                                  ? 'Prearmando y validandoâ€¦'
+                                  ? 'Prearmando y validando…'
                                   : 'Generar y validar borrador',
                             ),
                           ),
@@ -385,7 +385,7 @@ class _OfflinePlanAssistantSheetState extends State<OfflinePlanAssistantSheet> {
                             )
                           : const Icon(Icons.check_circle_outline),
                       label: Text(
-                        _applying ? 'Aplicandoâ€¦' : 'Aplicar borrador',
+                        _applying ? 'Aplicando…' : 'Aplicar borrador',
                       ),
                     ),
                   ],

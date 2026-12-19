@@ -13,26 +13,46 @@ Nutrikuaa Nutri 1.0 is feature-frozen.
 - Imported/professional Spanish and Portuguese foods can be found from the
   assistant's English search terms.
 - Patient-facing USDA names use curated translations only.
-- Windows product identity is Nutrikuaa Nutri.
+- V1 commercial target: installable Web/PWA on Chrome and Edge. Native Windows builds are not release gates.
 - Firebase CLI cache is ignored.
 
 ## Gate 2 — before real clinical data
 - Definitive patient deletion with related local records: implemented in RC1.
 - Commercial privacy/terms dialog: implemented as product draft; legal review by market remains.
 - Firebase/tester runtime removed from the commercial release branch.
-- Protect the active Windows database at rest: pending.
-- Test encrypted backup/restore on a clean Windows install: pending.
+- Protect the active browser database at rest with user-controlled key handling: pending, blocks real clinical data.
+- Test encrypted backup/restore in a clean browser profile: pending.
+- Verify persistent storage request, explicit data-clearing warning, multi-tab behavior and recovery: pending.
+- Verify enforced CSP (initial candidate uses report-only) and offline PDF preview: pending.
 - Review runtime network traffic and dependencies: pending.
 
 ## Gate 3 — before payment
 - Production build without tester/Firebase gate.
-- Lemon Squeezy activation/validation/deactivation.
+- Dodo Payments activation/validation/deactivation in test mode.
 - Secure local license state.
 - Normal offline use after activation.
 
 ## Gate 4 — release
-- Windows installer/signing strategy.
-- Clean-PC install.
-- Lemon Squeezy Test Mode E2E.
+- Web/PWA only; no native installer or signing requirement.
+- Verify installability, cold offline navigation and offline catalog, plus functional restart with fictitious patient data.
+- Dodo Payments Test Mode E2E.
 - Offline restart, PDF, backup and restore.
 - Tag v1.0.0.
+
+## Clinical web encryption decision gate
+
+The pre-vault baseline used sqflite_common_ffi_web 1.0.2 / sqlite3 2.9.4 / Dart 3.10.8. The isolated CI probe uses Dart 3.12.2, sqflite_common_ffi_web 1.3.2 and sqlite3 3.9.3 with sqlite3mc. The probe does not use or migrate actual app data. Encryption support is experimental: it must demonstrate correct-key reopen, rejection of wrong keys, ciphertext rather than a plaintext SQLite header or fixture, and coexistence with an unencrypted public catalog. A passing probe alone does not authorize real patient use. Subsequent product work must implement a user-held password, fail closed, verify migration/rollback, avoid a plaintext fallback, protect storage from multi-tab conflicts, and verify backups, offline unlock, CSP and recovery. Keep clinicalStorageEncrypted false until full acceptance.
+
+## Integrated vault candidate
+
+The candidate CI uses Flutter 3.50.3 and the pinned SQLite library versions proven by the independent cipher test. Flutter 3.44.2 could not resolve sqlite3 3.9.3 because it pinned meta 1.18.0; Flutter 3.50.3 resolves meta 1.19.0 without overrides. CI run 50529783353 passed dependency resolution, analysis, Flutter tests, SQLite web preparation, release web compilation and offline cache generation; the resolved lock is committed and CI checks it for drift. The Chromium smoke reached the password form but timed out before the local access gate; full browser acceptance remains open. The subsequent CI build enables safe stage logging for synthetic QA only. Do not enable it in a commercial release. The private database has a new encrypted path; the public USDA catalog continues using standard SQLite. The startup gate requires a local password and a Web Lock; no account, key persistence, or plaintext fallback. Existing legacy database files are not modified. Export a verified encrypted backup from the prior build and restore into the new vault before migrating an installation. Retention/removal of legacy files, password loss recovery, full browser QA, lock behavior and actual encrypted patient persistence remain acceptance gates. Do not set clinicalStorageEncrypted true until those gates pass. Native distribution remains unsupported.
+
+
+### Persistent web connection repair
+
+CI 50530535805 passed 69 Flutter tests and produced the offline web build, but the browser failed before SQLite onConfigure. The pinned web factory explicitly rejects persistent multi-connection opens. Use one connection (`singleInstance: true`), acquire the Web Lock before even inspecting the private IndexedDB storage, and isolate the clinical connection in a per-document dedicated Worker instead of sharing an unlocked database across tabs. The pinned package marks the Worker selector testing-only; treat it as a compatibility dependency and test on every SDK/package upgrade. The same encrypted path and storage are retained; no data is deleted or migrated. The authentication callback must execute on every new clinical open; exceptions in the key callback are sanitized. CI must prove the competing tab is denied and wrong-key/correct-key offline reopen works before this gate is closed.
+
+
+### Proven browser gate and next acceptance step
+
+CI 50531667487 / commit 500923d completed successfully. It passed all 69 Flutter tests, generated the 47-asset offline build, initialized the actual encrypted schema in the app, denied a competing tab, rejected a wrong local key in onConfigure and accepted the right key after reopening fully offline. The independent ciphertext proof also passed. This is a validated startup milestone, not clinical approval: the next smoke extension creates a synthetic patient through the app offline, closes and reopens the page, verifies the record is visible again, and checks the actual persisted IndexedDB blocks for an unencrypted header or synthetic marker. Backup/restore, PDF, CSP enforcement, recovery and release criteria are still pending. Keep clinicalStorageEncrypted false.

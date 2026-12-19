@@ -33,7 +33,9 @@ y nunca se reemplaza al actualizar el catálogo.
 
 ## Venta
 
-El modelo propuesto es app web y compra única mediante Lemon Squeezy, sin
-suscripción ni login permanente para el uso profesional. El diseño de checkout
-y activación está en `docs/WEB_COMMERCE.md`. Aún no se aceptan pagos desde la
-app; el flujo debe probarse en modo de prueba antes de ofrecer ventas.
+El modelo comercial es compra única mediante Dodo Payments, sin suscripción,
+publicidad ni cuenta obligatoria para usar la versión gratuita. Nutrikuaa Nutri
+Premium parte de USD 30, con hasta tres activaciones y uso local después de la
+activación. El diseño de checkout y licenciamiento está en
+`docs/WEB_COMMERCE.md`. Los pagos reales permanecen bloqueados hasta completar
+QA, la persistencia offline verificable y la aprobación comercial.
