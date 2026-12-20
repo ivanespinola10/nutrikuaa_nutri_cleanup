@@ -18,12 +18,18 @@ function observe(page) {
   return phases;
 }
 async function fillVerified(page, name, value) {
-  // Flutter swaps in its active DOM input on focus. Never submit a truncated
-  // synthetic value (the previous CI intermittently dropped the first letter).
+  // Flutter may replace the accessibility input on focus. Playwright fill()
+  // can update its DOM value without updating the Dart TextEditingController.
+  // Exercise the actual user keyboard path, allow the engine to settle, and
+  // verify the complete synthetic value before submitting.
   const input = page.getByRole('textbox', {name, exact: true});
-  await input.click({timeout: 45000});
   for (let attempt = 0; attempt < 3; attempt++) {
-    await input.fill(value, {timeout: 45000});
+    await input.click({timeout: 45000});
+    await page.waitForTimeout(350);
+    await input.press('ControlOrMeta+a');
+    await input.press('Backspace');
+    await input.pressSequentially(value, {delay: 65});
+    await page.waitForTimeout(350);
     if (await input.inputValue() === value) return;
   }
   throw Error('Could not enter complete synthetic value in: ' + name);
@@ -102,7 +108,11 @@ async function verifyPersistedCiphertext(page) {
     await offlinePage.goto(origin + '/', { waitUntil: 'load', timeout });
     await enterPassword(offlinePage, 'Contraseña local', 'incorrect-password');
     await offlinePage.getByRole('button', {name: 'Desbloquear', exact: true}).click();
-    await offlinePage.getByText('No se pudo desbloquear.', {exact: false}).waitFor({timeout});
+    await offlinePage.getByText('No se pudo desbloquear.', {exact: false})
+      .or(offlinePage.getByText('Utiliza entre 12 y 256 caracteres', {exact: false}))
+      .waitFor({timeout: 45000});
+    assert.equal(await offlinePage.getByText('Utiliza entre 12 y 256 caracteres', {exact: false}).count(), 0,
+      'Synthetic wrong password did not reach the Dart controller intact');
     assert(offlinePhases.includes('NUTRI_QA sqlite configure-failed'), 'Expected rejection by the clinical database authentication callback');
     await enterPassword(offlinePage, 'Contraseña local', password);
     await offlinePage.getByRole('button', {name: 'Desbloquear', exact: true}).click();
