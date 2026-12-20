@@ -260,7 +260,7 @@ async function verifyPersistedCiphertext(page) {
     await createPatient(recoveryPage, sentinelFirstName, syntheticLastName);
     await openSettings(recoveryPage);
     await chooseEncryptedBackup(recoveryPage, backup, wrongBackupPassword);
-    await recoveryPage.getByText('Incorrect password or corrupted backup.', {exact: false})
+    await recoveryPage.getByText('No se pudo desbloquear el respaldo.', {exact: false})
       .waitFor({timeout: 60000});
     assert.equal(await recoveryPage.getByRole('button', {name: 'Restaurar', exact: true}).count(), 0,
       'Wrong backup password must never offer the destructive restore confirmation');

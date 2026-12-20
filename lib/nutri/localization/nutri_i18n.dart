@@ -702,6 +702,22 @@ class NutriI18n {
       'en': 'Settings saved.',
       'pt': 'Configurações salvas.',
     },
+    'No se pudo generar el respaldo cifrado.': {
+      'en': 'Could not create the encrypted backup.',
+      'pt': 'Não foi possível criar o backup criptografado.',
+    },
+    'No se pudo desbloquear el respaldo. Verifica la contraseña o el archivo. No se modificaron tus datos.': {
+      'en': 'Could not unlock the backup. Check its password or file. Your data was not modified.',
+      'pt': 'Não foi possível desbloquear o backup. Verifique a senha ou o arquivo. Seus dados não foram alterados.',
+    },
+    'No se pudo comprobar el respaldo. No se modificaron tus datos.': {
+      'en': 'Could not verify the backup. Your data was not modified.',
+      'pt': 'Não foi possível verificar o backup. Seus dados não foram alterados.',
+    },
+    'No se pudo completar la restauración. Comprueba tus datos antes de volver a intentarlo.': {
+      'en': 'Could not complete the restore. Check your data before trying again.',
+      'pt': 'Não foi possível concluir a restauração. Verifique seus dados antes de tentar novamente.',
+    },
     'Backup generado.': {'en': 'Backup created.', 'pt': 'Backup criado.'},
     'Restaurar': {'en': 'Restore', 'pt': 'Restaurar'},
     'Cifrar backup con contraseña': {
