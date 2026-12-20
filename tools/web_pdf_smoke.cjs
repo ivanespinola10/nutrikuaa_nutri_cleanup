@@ -67,9 +67,10 @@ async function reveal(page, locator, label) {
   let page;
   try {
     const context = await browser.newContext({viewport: {width: 1440, height: 1500}});
+    const checkPolicy = await require('./web_policy.cjs')(context);
     const external = [];
     context.on('request', req => {
-      if (/^https?:/.test(req.url()) && !req.url().startsWith(origin + '/')) external.push(req.url());
+      if (/^https?:/.test(req.url()) && !req.url().startsWith(origin + '/')) external.push(new URL(req.url()).origin);
     });
     page = await context.newPage();
     page.on('pageerror', e => console.error('Page error:', e.message));
@@ -184,6 +185,7 @@ async function reveal(page, locator, label) {
     }, src), 'Old PDF object URL was not revoked after preview invalidation');
     console.log('Local preview URL revoked after document options changed');
     assert.equal(external.length, 0, 'Unexpected external requests during PDF flow: ' + external.join(', '));
+    checkPolicy(1);
     await context.close();
   } catch (error) {
     if (page && !page.isClosed()) {

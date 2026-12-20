@@ -160,9 +160,10 @@ async function verifyPersistedCiphertext(page) {
     const page = await context.newPage();
     activePage = page;
     observe(page);
+    const checkPolicy = await require('./web_policy.cjs')(context);
     const external = [];
     context.on('request', req => {
-      if (/^https?:/.test(req.url()) && !req.url().startsWith(origin + '/')) external.push(req.url());
+      if (/^https?:/.test(req.url()) && !req.url().startsWith(origin + '/')) external.push(new URL(req.url()).origin);
     });
     await page.goto(origin + '/', { waitUntil: 'load', timeout });
     await page.waitForFunction(() => window.nutriPwaStatus?.offlineReady === true, null, {timeout: 180000});
@@ -247,6 +248,7 @@ async function verifyPersistedCiphertext(page) {
     await reopenedPage.getByText(syntheticPatient, {exact: false}).first().waitFor({timeout: 45000});
     console.log('Synthetic patient recovered via the UI after closing and reopening offline');
     const backup = await downloadEncryptedBackup(reopenedPage);
+    checkPolicy(4);
     await context.close();
 
     // New browser context = independent storage, consent and vault password.
@@ -255,8 +257,9 @@ async function verifyPersistedCiphertext(page) {
       viewport: {width: 1440, height: 1200},
     });
     recoveryContext.on('request', req => {
-      if (/^https?:/.test(req.url()) && !req.url().startsWith(origin + '/')) external.push(req.url());
+      if (/^https?:/.test(req.url()) && !req.url().startsWith(origin + '/')) external.push(new URL(req.url()).origin);
     });
+    const checkRecovery = await require('./web_policy.cjs')(recoveryContext);
     const recoveryPage = await recoveryContext.newPage();
     activePage = recoveryPage;
     observe(recoveryPage);
@@ -313,6 +316,7 @@ async function verifyPersistedCiphertext(page) {
     await restoredPage.getByText(syntheticPatient, {exact: false}).first().waitFor({timeout: 45000});
     assert.equal(await restoredPage.getByText(sentinelFirstName + ' ' + syntheticLastName, {exact: false}).count(), 0);
     console.log('Encrypted backup restored into independent vault and patient recovered after offline restart');
+    checkRecovery(2);
     await recoveryContext.close();
     assert.equal(external.length, 0, 'Unexpected external request during full offline workflow: ' + external.join(', '));
   } catch (error) {
