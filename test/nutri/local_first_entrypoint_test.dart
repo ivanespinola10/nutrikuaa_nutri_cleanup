@@ -27,7 +27,10 @@ void main() {
     expect(platform, contains('nutrikuaa_clinical_v1.db'));
     expect(platform, contains('singleInstance: true'));
     expect(platform, isNot(contains('singleInstance: false')));
-    expect(platform, contains('forceAsBasicWorker: true'));
+    expect(platform, contains('opfs: true'));
+    expect(platform, contains('sqfliteFfiWebOpfsSupported'));
+    expect(platform, contains('PRAGMA synchronous = FULL'));
+    expect(platform, contains('PRAGMA journal_mode = DELETE'));
     expect(platform, contains('await _requireClinicalLock();'));
     expect(platform, contains('if (!authenticated)'));
     expect(platform, contains('Clinical database authentication failed.'));

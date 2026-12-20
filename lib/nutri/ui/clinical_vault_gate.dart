@@ -43,7 +43,7 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo verificar el almacenamiento local. Cierra otras pestañas de Nutrikuaa Nutri. No se abrirán expedientes.';
+        _error = 'No se pudo verificar el almacenamiento local. Cierra otras pestañas de Nutrikuaa Nutri y utiliza Chrome o Edge en un perfil normal compatible con almacenamiento persistente. No se abrirán expedientes.';
         _inspectionFailed = true;
         _loading = false;
       });
