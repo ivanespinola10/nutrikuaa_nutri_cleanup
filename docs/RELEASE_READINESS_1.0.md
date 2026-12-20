@@ -98,3 +98,9 @@ Push run 50569385060 repeated and fully passed the encrypted backup/restore smok
 Runs 50572076035 and 50572081886 passed on the single-connection web catalog installer. Both checked offline USDA search, synthetic weekly plan, PDF preview and matching download, independent content extraction, free attribution, Blob revocation and encrypted restore. Visual review in normal Chrome and Edge profiles remains outstanding.
 
 The vault screen checks persistence on entry. Only the explicit button requests permission. Clearing site data or deleting the profile can still remove local records. Keep a separate encrypted backup. Test granted, denied, unavailable and blocked APIs, the data-loss warning and status before unlocking. Keep real clinical use and live payments disabled pending release acceptance.
+
+### Commercial client dependencies and private policy checks
+
+CI runs 50671657707 and 50671663752 passed all seven browser navigations per run with the hosting policy enforced privately. Hosting remains report-only. The offline scenarios detected no external HTTP requests. The test runner checks readiness without unsafe-eval. The licensing client sends action, license key and installation ID to the configured service. Checkout opens separately. Neither payment nor activation was exercised by those runs.
+
+The commercial Flutter client drops Firebase Core, Auth and Firestore. Historical tester sources are preserved as text under docs/legacy-beta. Use feature/public-beta-freemium for the original tester workflow. The licensing backend under functions still uses Firebase Admin and Firestore. This change performs no deployment or migration.

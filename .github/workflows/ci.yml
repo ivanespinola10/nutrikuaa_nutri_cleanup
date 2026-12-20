@@ -55,6 +55,12 @@ jobs:
       - name: Install dependencies
         run: |
           flutter pub get
+          if [[ "$GITHUB_REF_NAME" == "feature/local-first-dodo-launch" || "$GITHUB_HEAD_REF" == "feature/local-first-dodo-launch" || "$GITHUB_REF_NAME" == "main" ]]; then
+            if grep -Eq '^  (firebase_|cloud_firestore|_flutterfire_)' pubspec.lock; then
+              echo "Unexpected Firebase client package in commercial dependency graph"
+              exit 1
+            fi
+          fi
           git diff --exit-code -- pubspec.lock
 
       - name: Record resolved dependency lock for review
