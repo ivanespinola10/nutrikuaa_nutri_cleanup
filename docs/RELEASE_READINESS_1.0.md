@@ -20,9 +20,9 @@ Nutrikuaa Nutri 1.0 is feature-frozen.
 - Definitive patient deletion with related local records: implemented in RC1.
 - Commercial privacy/terms dialog: implemented as product draft; legal review by market remains.
 - Firebase/tester runtime removed from the commercial release branch.
-- Protect the active browser database at rest with user-controlled key handling: pending, blocks real clinical data.
-- Test encrypted backup/restore in a clean browser profile: pending.
-- Verify persistent storage request, explicit data-clearing warning, multi-tab behavior and recovery: pending.
+- Protect the active browser database at rest with user-controlled key handling: integrated candidate verified with synthetic patient data in Chromium; real clinical use remains blocked until all gates pass.
+- Test encrypted backup/restore in a clean browser profile: passed with an independent browser context and synthetic data in CI 50562041497. Repeat in each release candidate.
+- Verify persistent storage request and explicit data-clearing warning: pending. Multi-tab denial and offline encrypted recovery have passed synthetic CI.
 - Verify enforced CSP (initial candidate uses report-only) and offline PDF preview: pending.
 - Review runtime network traffic and dependencies: pending.
 
@@ -85,3 +85,10 @@ Runs 50561332684 and 50561336047 repeated the offline patient persistence proof 
 Push CI 50562041497 (commit 8bf6c50) completed successfully: all 69 Flutter tests, the independent cipher proof, the actual app offline patient persistence, independently authenticated encrypted export, wrong backup password rejected without replacing an existing synthetic record, and correct-password restore into a distinct vault with the recovered patient visible and encrypted after offline restart. The prior beta remains unchanged. Keep clinicalStorageEncrypted false pending all remaining acceptance gates.
 
 The web PDF candidate preserves the existing PDF generation service and native development preview, but uses a same-origin Blob URL and the browser's built-in PDF viewer instead of downloading PDF.js at runtime. The user can explicitly download the same bytes even when inline viewing is disabled. The UI warns that the exported PDF itself is not encrypted. The preview object URL is revoked when changed or disposed; do not cache the PDF in application storage or transmit it. The existing resolved package:web dependency is directly pinned with no version change. Verify the actual web app in a separate full Chromium browser context using synthetic records: create a plan from the bundled catalog offline, preserve/acknowledge the incomplete-plan warning, check the same-origin preview Blob MIME/signature, compare the downloaded bytes by SHA-256 and independently extract expected synthetic patient, food, quantity and free-edition attribution, then check that preview invalidation revokes the Blob URL. No runtime external requests. The PDF check is not a substitute for visual acceptance in normal Chrome and Edge, CSP enforcement, persistence/recovery UX, dependency/network review or real-mode commercial acceptance. Do not deploy or enable real patient records or live payments.
+
+
+### Independent browser smoke reporting
+
+PR run 50569388833 passed Flutter analysis/tests, web compilation, the independent cipher probe, actual OPFS ciphertext and offline recovery, and rejection of the wrong backup key. The correct-key restore reported success, but Flutter exposed the same snackbar in both the accessibility tree and its live announcement; Playwright strict mode stopped before testing the reopened recovery vault or PDF. Match the exact success text without requiring a unique duplicate announcement; retain all subsequent patient, sentinel, ciphertext and offline restart assertions. Run both backup and PDF smokes even when one fails and require both exit codes to be zero for CI success. This is a test reliability change, not a relaxation of release gates.
+
+Push run 50569385060 repeated and fully passed the encrypted backup/restore smoke. Full Chromium also reported inline PDF support, unlocked a fresh vault offline, created the synthetic PDF patient and created an empty weekly plan. It stopped before selecting a food because Flutter exposed the summary as a group named “Resumen semanal Días planificados: 0 de 7”, not a separate text node. Match the actual accessible group at both zero and one planned day, and require the USDA source checkbox to become checked. The test has not yet generated or validated a PDF. The feature remains a private candidate until both browser gates pass.

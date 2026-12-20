@@ -99,10 +99,14 @@ async function reveal(page, locator, label) {
 
     await navigate(page, 'Planificador');
     await button(page, 'Nueva semana').click({timeout: 45000});
-    await page.getByText('Resumen semanal', {exact: true}).waitFor({timeout: 90000});
-    const source = choice(page, 'USDA completo');
+    // Flutter exposes the card title and count as one accessible group.
+    await page.getByRole('group', {name: /^Resumen semanal Días planificados: 0 de 7$/})
+      .waitFor({timeout: 45000});
+    const source = page.getByRole('checkbox', {name: 'USDA completo', exact: true});
     await reveal(page, source, 'USDA completo');
     await source.click({timeout: 45000});
+    await page.getByRole('checkbox', {name: 'USDA completo', exact: true, checked: true})
+      .waitFor({timeout: 45000});
     const search = page.getByRole('textbox', {name: 'Buscar alimento', exact: true});
     await reveal(page, search, 'Buscar alimento');
     await fillVerified(page, 'Buscar alimento', 'banana');
@@ -119,7 +123,8 @@ async function reveal(page, locator, label) {
     await page.mouse.move(1200, 500);
     await page.mouse.wheel(0, -5000);
     await page.waitForTimeout(400);
-    await page.getByText('Días planificados: 1 de 7', {exact: true}).waitFor({timeout: 60000});
+    await page.getByRole('group', {name: /^Resumen semanal Días planificados: 1 de 7$/})
+      .waitFor({timeout: 60000});
     console.log('Synthetic weekly plan with bundled catalog food created offline');
 
     await button(page, 'Revisar y exportar').click({timeout: 45000});

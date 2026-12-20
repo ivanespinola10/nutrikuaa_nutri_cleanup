@@ -274,8 +274,11 @@ async function verifyPersistedCiphertext(page) {
     await recoveryPage.getByText('La restauración reemplazará los datos locales actuales', {exact: false})
       .waitFor({timeout: 60000});
     await recoveryPage.getByRole('button', {name: 'Restaurar', exact: true}).click();
-    await recoveryPage.getByText('Backup restaurado: 1 paciente(s), 0 plan(es).', {exact: false})
-      .waitFor({timeout: 60000});
+    // Flutter may expose the same snackbar content in the semantic tree
+    // and in its aria-live announcement. Subsequent assertions verify the
+    // restored patient, absence of the sentinel, and encrypted restart.
+    await recoveryPage.getByText('Backup restaurado: 1 paciente(s), 0 plan(es).', {exact: true})
+      .first().waitFor({timeout: 60000});
     await openPatients(recoveryPage);
     await recoveryPage.getByText(syntheticPatient, {exact: false}).first().waitFor({timeout: 45000});
     assert.equal(await recoveryPage.getByText(sentinelFirstName + ' ' + syntheticLastName, {exact: false}).count(), 0,

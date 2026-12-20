@@ -93,8 +93,14 @@ jobs:
         run: |
           python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web &
           for attempt in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
-          node tools/web_offline_smoke.cjs
-          node tools/web_pdf_smoke.cjs
+          # Run both independent gates, even if a UI assertion fails in one.
+          # Neither failure is ignored: the step is green only if both pass.
+          backup_status=0
+          pdf_status=0
+          node tools/web_offline_smoke.cjs || backup_status=$?
+          node tools/web_pdf_smoke.cjs || pdf_status=$?
+          echo "Backup smoke exit: $backup_status; PDF smoke exit: $pdf_status"
+          test "$backup_status" -eq 0 && test "$pdf_status" -eq 0
 
       - name: Record synthetic browser failure screenshot
         if: failure()
