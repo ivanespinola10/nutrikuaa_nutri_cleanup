@@ -1,9 +1,15 @@
 'use strict';
 const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const crypto = require('node:crypto');
 const { chromium } = require('playwright');
 const origin = 'http://127.0.0.1:8080';
 const password = 'synthetic-only-12-characters';
 const timeout = 120000;
+const backupPassword = 'synthetic-backup-only-4821';
+const wrongBackupPassword = 'synthetic-backup-incorrect';
+const recoveryVaultPassword = 'synthetic-recovery-vault-5487';
+const sentinelFirstName = 'NUTRIQA_KEEP_EXISTING_39F2';
 const syntheticFirstName = 'NUTRIQA_PATIENT_F82D12';
 const syntheticLastName = 'SOLO PRUEBA';
 const syntheticPatient = syntheticFirstName + ' ' + syntheticLastName;
@@ -51,6 +57,82 @@ async function openPatients(page) {
 }
 async function enterText(page, name, value) {
   await fillVerified(page, name, value);
+}
+async function openSettings(page) {
+  const nav = page.getByRole('tab', {name: /Configuración/})
+    .or(page.getByRole('button', {name: /^Configuración\b/}))
+    .or(page.getByText('Configuración', {exact: true})).first();
+  await nav.click({timeout: 45000});
+  // The settings card can extend below a normal desktop viewport. Scroll the
+  // real Flutter view so both export and import controls are reachable.
+  await page.setViewportSize({width: 1440, height: 1200});
+  await page.mouse.move(1000, 850);
+  await page.mouse.wheel(0, 1200);
+  await page.getByRole('button', {name: 'Crear backup .nutrikuaa', exact: true})
+    .waitFor({timeout: 45000});
+}
+async function createPatient(page, firstName, lastName) {
+  await openPatients(page);
+  await page.getByRole('button', {name: 'Nuevo paciente', exact: true}).click();
+  await enterText(page, 'Nombre', firstName);
+  await enterText(page, 'Apellido', lastName);
+  await page.getByRole('button', {name: 'Crear paciente', exact: true}).click({timeout: 45000});
+  await page.getByRole('button', {name: 'Guardar ficha y objetivos'}).waitFor({timeout: 45000});
+  await page.getByText(firstName + ' ' + lastName, {exact: false}).first().waitFor({timeout: 45000});
+}
+async function downloadEncryptedBackup(page) {
+  await openSettings(page);
+  await page.getByRole('button', {name: 'Crear backup .nutrikuaa', exact: true}).click();
+  await enterPassword(page, 'Contraseña del backup', backupPassword);
+  await enterPassword(page, 'Confirmar contraseña', backupPassword);
+  const [download] = await Promise.all([
+    page.waitForEvent('download', {timeout: 90000}),
+    page.getByRole('button', {name: 'Guardar', exact: true}).click(),
+  ]);
+  const name = download.suggestedFilename();
+  assert(name.endsWith('_secure.nutrikuaa'), 'Encrypted backup filename is not correct');
+  assert.equal(await download.failure(), null, 'Backup download failed');
+  const bytes = await fs.readFile(await download.path());
+  // Verify the actual exported bytes independently with Node crypto. Never
+  // print the key, decrypted JSON, ciphertext, or professional records.
+  const envelope = JSON.parse(bytes.toString('utf8'));
+  assert.equal(envelope.format, 'nutrikuaa-nutri-encrypted-backup');
+  assert.equal(envelope.version, 1);
+  assert.equal(envelope.kdf, 'PBKDF2-HMAC-SHA256');
+  assert.equal(envelope.iterations, 250000);
+  assert.equal(envelope.cipher, 'AES-256-GCM');
+  assert(!Object.hasOwn(envelope, 'tables'), 'Plaintext tables unexpectedly present');
+  assert(!bytes.includes(Buffer.from(syntheticFirstName)), 'Patient marker leaked into backup');
+  const salt = Buffer.from(envelope.salt, 'base64');
+  const nonce = Buffer.from(envelope.nonce, 'base64');
+  const mac = Buffer.from(envelope.mac, 'base64');
+  const cipher = Buffer.from(envelope.ciphertext, 'base64');
+  assert(salt.length === 16 && nonce.length === 12 && mac.length === 16 && cipher.length > 0,
+    'Backup crypto envelope is incomplete');
+  const key = crypto.pbkdf2Sync(backupPassword, salt, envelope.iterations, 32, 'sha256');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, nonce);
+  decipher.setAuthTag(mac);
+  const clear = Buffer.concat([decipher.update(cipher), decipher.final()]);
+  const payload = JSON.parse(clear.toString('utf8'));
+  assert(payload.format === 'nutrikuaa-nutri-backup', 'Unexpected decrypted format');
+  assert(Array.isArray(payload.tables?.patients) &&
+    payload.tables.patients.length === 1 &&
+    payload.tables.patients[0].first_name === syntheticFirstName &&
+    payload.tables.patients[0].last_name === syntheticLastName,
+    'Actual downloaded backup did not contain the expected single synthetic patient');
+  key.fill(0);
+  clear.fill(0);
+  console.log('Offline encrypted backup downloaded and independently authenticated');
+  return {name, bytes};
+}
+async function chooseEncryptedBackup(page, backup, value) {
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser', {timeout: 45000}),
+    page.getByRole('button', {name: 'Restaurar backup', exact: true}).click(),
+  ]);
+  await chooser.setFiles({name: backup.name, mimeType: 'application/octet-stream', buffer: backup.bytes});
+  await enterPassword(page, 'Contraseña del backup', value);
+  await page.getByRole('button', {name: 'Desbloquear', exact: true}).click();
 }
 async function verifyPersistedCiphertext(page) {
   // Inspect the real OPFS file read-only while the vault is still locked.
@@ -133,13 +215,7 @@ async function verifyPersistedCiphertext(page) {
     // close the document (including its dedicated worker) and reopen it.
     await offlinePage.getByRole('button', {name: 'Empezar gratis'}).click();
     await offlinePage.getByRole('button', {name: 'Aceptar y continuar'}).click({timeout: 45000});
-    await openPatients(offlinePage);
-    await offlinePage.getByRole('button', {name: 'Nuevo paciente', exact: true}).click();
-    await enterText(offlinePage, 'Nombre', syntheticFirstName);
-    await enterText(offlinePage, 'Apellido', syntheticLastName);
-    await offlinePage.getByRole('button', {name: 'Crear paciente', exact: true}).click({timeout: 45000});
-    await offlinePage.getByRole('button', {name: 'Guardar ficha y objetivos'}).waitFor({timeout: 45000});
-    await offlinePage.getByText(syntheticPatient, {exact: false}).first().waitFor({timeout: 45000});
+    await createPatient(offlinePage, syntheticFirstName, syntheticLastName);
     console.log('Synthetic patient created via the actual application while offline');
     await offlinePage.close();
     const reopenedPage = await context.newPage();
@@ -154,12 +230,77 @@ async function verifyPersistedCiphertext(page) {
     assert(reopenPhases.includes('NUTRI_QA sqlite configure-complete'), 'Patient reopen did not authenticate SQLite');
     await reopenedPage.getByText(syntheticPatient, {exact: false}).first().waitFor({timeout: 45000});
     console.log('Synthetic patient recovered via the UI after closing and reopening offline');
+    const backup = await downloadEncryptedBackup(reopenedPage);
+    await context.close();
+
+    // New browser context = independent storage, consent and vault password.
+    // The public resources are installed once, then ALL recovery occurs offline.
+    const recoveryContext = await browser.newContext({
+      viewport: {width: 1440, height: 1200},
+    });
+    recoveryContext.on('request', req => {
+      if (/^https?:/.test(req.url()) && !req.url().startsWith(origin + '/')) external.push(req.url());
+    });
+    const recoveryPage = await recoveryContext.newPage();
+    activePage = recoveryPage;
+    observe(recoveryPage);
+    await recoveryPage.goto(origin + '/', {waitUntil: 'load', timeout});
+    await recoveryPage.waitForFunction(() => window.nutriPwaStatus?.offlineReady === true, null, {timeout: 180000});
+    await recoveryContext.setOffline(true);
+    await enterPassword(recoveryPage, 'Contraseña local', recoveryVaultPassword);
+    await enterPassword(recoveryPage, 'Confirmar contraseña local', recoveryVaultPassword);
+    await recoveryPage.getByRole('button', {name: 'Crear y continuar'}).click();
+    await expectAccessGate(recoveryPage);
+    await recoveryPage.getByRole('button', {name: 'Empezar gratis'}).click();
+    await recoveryPage.getByRole('button', {name: 'Aceptar y continuar'}).click({timeout: 45000});
+    await openPatients(recoveryPage);
+    await recoveryPage.getByText('Todavía no hay pacientes.', {exact: true}).waitFor({timeout: 45000});
+    // A synthetic sentinel makes a destructive wrong-password regression fail
+    // even if the imported patient is not yet present.
+    await createPatient(recoveryPage, sentinelFirstName, syntheticLastName);
+    await openSettings(recoveryPage);
+    await chooseEncryptedBackup(recoveryPage, backup, wrongBackupPassword);
+    await recoveryPage.getByText('Incorrect password or corrupted backup.', {exact: false})
+      .waitFor({timeout: 60000});
+    assert.equal(await recoveryPage.getByRole('button', {name: 'Restaurar', exact: true}).count(), 0,
+      'Wrong backup password must never offer the destructive restore confirmation');
+    await openPatients(recoveryPage);
+    await recoveryPage.getByText(sentinelFirstName + ' ' + syntheticLastName, {exact: false})
+      .first().waitFor({timeout: 45000});
+    assert.equal(await recoveryPage.getByText(syntheticPatient, {exact: false}).count(), 0);
+    console.log('Wrong backup password rejected without replacing existing synthetic records');
+    await openSettings(recoveryPage);
+    await chooseEncryptedBackup(recoveryPage, backup, backupPassword);
+    await recoveryPage.getByText('La restauración reemplazará los datos locales actuales', {exact: false})
+      .waitFor({timeout: 60000});
+    await recoveryPage.getByRole('button', {name: 'Restaurar', exact: true}).click();
+    await recoveryPage.getByText('Backup restaurado: 1 paciente(s), 0 plan(es).', {exact: false})
+      .waitFor({timeout: 60000});
+    await openPatients(recoveryPage);
+    await recoveryPage.getByText(syntheticPatient, {exact: false}).first().waitFor({timeout: 45000});
+    assert.equal(await recoveryPage.getByText(sentinelFirstName + ' ' + syntheticLastName, {exact: false}).count(), 0,
+      'Confirmed restore did not replace the existing synthetic data');
+    await recoveryPage.close();
+    const restoredPage = await recoveryContext.newPage();
+    activePage = restoredPage;
+    const restorePhases = observe(restoredPage);
+    await restoredPage.goto(origin + '/', {waitUntil: 'load', timeout});
+    await restoredPage.getByRole('button', {name: 'Desbloquear', exact: true}).waitFor({timeout: 45000});
+    await verifyPersistedCiphertext(restoredPage);
+    await enterPassword(restoredPage, 'Contraseña local', recoveryVaultPassword);
+    await restoredPage.getByRole('button', {name: 'Desbloquear', exact: true}).click();
+    await openPatients(restoredPage);
+    assert(restorePhases.includes('NUTRI_QA sqlite configure-complete'), 'Restored vault did not authenticate SQLite');
+    await restoredPage.getByText(syntheticPatient, {exact: false}).first().waitFor({timeout: 45000});
+    assert.equal(await restoredPage.getByText(sentinelFirstName + ' ' + syntheticLastName, {exact: false}).count(), 0);
+    console.log('Encrypted backup restored into independent vault and patient recovered after offline restart');
+    await recoveryContext.close();
     assert.equal(external.length, 0, 'Unexpected external request during full offline workflow: ' + external.join(', '));
   } catch (error) {
     if (activePage && !activePage.isClosed()) {
       // Test context contains synthetic fixtures only. Never log input values.
       const ui = await activePage.locator('body').ariaSnapshot().catch(() => 'unavailable');
-      console.log('Vault UI state:', ui.replace(/^([ \t]*- textbox(?: "[^"]*")?):.*$/gm, '$1: [redacted]').replaceAll(password, '[redacted]').replaceAll('incorrect-password', '[redacted]'));
+      console.log('Vault UI state:', ui.replace(/^([ \t]*- textbox(?: "[^"]*")?):.*$/gm, '$1: [redacted]').replaceAll(password, '[redacted]').replaceAll('incorrect-password', '[redacted]').replaceAll(backupPassword, '[redacted]').replaceAll(wrongBackupPassword, '[redacted]').replaceAll(recoveryVaultPassword, '[redacted]'));
       await activePage.screenshot({path: '/tmp/nutri-browser/vault-smoke-failure.png'}).catch(() => {});
     }
     throw error;
