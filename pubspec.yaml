@@ -17,6 +17,7 @@ dependencies:
   # --- DOCUMENTOS Y PDF ---
   pdf: ^3.10.4
   printing: ^5.11.0
+  web: 1.1.1  # Already resolved; browser-local PDF Blob and viewer.
   file_selector: ^1.1.0
   cryptography: ^2.9.0
 

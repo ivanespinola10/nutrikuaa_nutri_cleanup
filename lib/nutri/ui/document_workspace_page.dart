@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../localization/nutri_i18n.dart';
 import 'package:flutter/services.dart';
-import 'package:pdf/pdf.dart';
-import 'package:printing/printing.dart';
 
 import '../application/commercial_access.dart';
 import '../application/meal_plan_service.dart';
@@ -21,6 +19,7 @@ import '../domain/meal_plan.dart';
 import '../domain/nutrition/nutrient.dart';
 import '../domain/patient.dart';
 import '../domain/professional_profile.dart';
+import 'local_pdf_preview.dart';
 
 class DocumentWorkspacePage extends StatefulWidget {
   final int refreshToken;
@@ -759,18 +758,7 @@ class _DocumentWorkspacePageState extends State<DocumentWorkspacePage> {
     final bytes = _pdfBytes!;
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        height: 760,
-        child: PdfPreview(
-          build: (_) async => bytes,
-          initialPageFormat: PdfPageFormat.a4,
-          canChangeOrientation: false,
-          canChangePageFormat: false,
-          allowPrinting: true,
-          allowSharing: true,
-          pdfFileName: _pdfFileName,
-        ),
-      ),
+      child: LocalPdfPreview(bytes: bytes, fileName: _pdfFileName),
     );
   }
 

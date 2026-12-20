@@ -84,6 +84,8 @@ jobs:
         run: |
           npm install --prefix /tmp/nutri-browser --no-package-lock --no-audit --no-fund playwright@1.51.1
           /tmp/nutri-browser/node_modules/.bin/playwright install --with-deps chromium
+          # Independent PDF text verification is a CI-only dependency.
+          command -v pdftotext >/dev/null || sudo apt-get install -y poppler-utils
 
       - name: Verify cold offline restart in Chromium
         env:
@@ -92,13 +94,16 @@ jobs:
           python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web &
           for attempt in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
           node tools/web_offline_smoke.cjs
+          node tools/web_pdf_smoke.cjs
 
       - name: Record synthetic browser failure screenshot
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: nutrikuaa-vault-smoke-failure-${{ github.sha }}
-          path: /tmp/nutri-browser/vault-smoke-failure.png
+          path: |
+            /tmp/nutri-browser/vault-smoke-failure.png
+            /tmp/nutri-browser/pdf-smoke-failure.png
           if-no-files-found: ignore
           retention-days: 7
 
