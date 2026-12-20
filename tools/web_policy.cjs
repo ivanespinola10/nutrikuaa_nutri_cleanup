@@ -31,3 +31,15 @@ module.exports = async function watchPolicy(context) {
     console.log('Enforced CSP verified on', documents, 'application navigations');
   };
 };
+
+// Playwright's waitForFunction evaluates a string inside the page.
+// Keep unsafe-eval disabled and poll the public status from the test runner.
+module.exports.waitForStatus = async function waitForStatus(page, field, minimum, timeout) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const value = await page.evaluate(key => window.nutriPwaStatus?.[key], field);
+    if (value === minimum || (typeof value === 'number' && value >= minimum)) return;
+    await page.waitForTimeout(200);
+  }
+  throw Error('PWA status timeout for ' + field);
+};

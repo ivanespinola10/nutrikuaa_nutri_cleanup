@@ -1,4 +1,5 @@
 'use strict';
+const {waitForStatus} = require('./web_policy.cjs');
 // Separate full-browser smoke: keep the established backup/vault test intact.
 // All records and PDF data below are synthetic QA fixtures, never patient data.
 const assert = require('node:assert/strict');
@@ -78,7 +79,7 @@ async function reveal(page, locator, label) {
       if (m.type() === 'error' || m.text().startsWith('NUTRI_QA ')) console.log(m.text());
     });
     await page.goto(origin + '/', {waitUntil: 'load', timeout});
-    await page.waitForFunction(() => window.nutriPwaStatus?.offlineReady === true, null, {timeout: 180000});
+    await waitForStatus(page, 'offlineReady', true, 180000);
     assert(await page.evaluate(() => navigator.pdfViewerEnabled === true),
       'The full browser must support inline PDF viewing to exercise this gate');
     await context.setOffline(true);

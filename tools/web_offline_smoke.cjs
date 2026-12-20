@@ -1,4 +1,5 @@
 'use strict';
+const {waitForStatus} = require('./web_policy.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
@@ -166,7 +167,7 @@ async function verifyPersistedCiphertext(page) {
       if (/^https?:/.test(req.url()) && !req.url().startsWith(origin + '/')) external.push(new URL(req.url()).origin);
     });
     await page.goto(origin + '/', { waitUntil: 'load', timeout });
-    await page.waitForFunction(() => window.nutriPwaStatus?.offlineReady === true, null, {timeout: 180000});
+    await waitForStatus(page, 'offlineReady', true, 180000);
     const storageStatus = async () => {
       const state = await page.evaluate(() => window.nutriPwaStatus.persisted);
       const message = state === true ? 'Almacenamiento persistente confirmado.'
@@ -176,10 +177,10 @@ async function verifyPersistedCiphertext(page) {
       return state;
     };
     await page.getByText('Si borras los datos del sitio', {exact: false}).first().waitFor({timeout: 45000});
-    await page.waitForFunction(() => window.nutriPwaStatus.persistenceChecks >= 1, null, {timeout: 15000});
+    await waitForStatus(page, 'persistenceChecks', 1, 15000);
     if ((await storageStatus()) !== true) {
       await page.getByRole('button', {name: 'Solicitar almacenamiento persistente'}).click();
-      await page.waitForFunction(() => window.nutriPwaStatus.persistenceChecks >= 2, null, {timeout: 15000});
+      await waitForStatus(page, 'persistenceChecks', 2, 15000);
       await storageStatus();
     }
     console.log('Browser storage status and data-clearing warning verified');
@@ -264,7 +265,7 @@ async function verifyPersistedCiphertext(page) {
     activePage = recoveryPage;
     observe(recoveryPage);
     await recoveryPage.goto(origin + '/', {waitUntil: 'load', timeout});
-    await recoveryPage.waitForFunction(() => window.nutriPwaStatus?.offlineReady === true, null, {timeout: 180000});
+    await waitForStatus(recoveryPage, 'offlineReady', true, 180000);
     await recoveryContext.setOffline(true);
     await enterPassword(recoveryPage, 'Contraseña local', recoveryVaultPassword);
     await enterPassword(recoveryPage, 'Confirmar contraseña local', recoveryVaultPassword);
