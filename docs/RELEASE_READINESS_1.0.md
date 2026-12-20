@@ -23,7 +23,7 @@ Nutrikuaa Nutri 1.0 is feature-frozen.
 - Protect the active browser database at rest with user-controlled key handling: integrated candidate verified with synthetic patient data in Chromium; real clinical use remains blocked until all gates pass.
 - Test encrypted backup/restore in a clean browser profile: passed with an independent browser context and synthetic data in CI 50562041497. Repeat in each release candidate.
 - Verify persistent storage request and explicit data-clearing warning: pending. Multi-tab denial and offline encrypted recovery have passed synthetic CI.
-- Verify enforced CSP (initial candidate uses report-only) and offline PDF preview: pending.
+- Offline PDF generation, preview bytes and download passed Chromium CI. Visual review in Chrome and Edge and enforced CSP remain pending.
 - Review runtime network traffic and dependencies: pending.
 
 ## Gate 3 — before payment
@@ -92,3 +92,9 @@ The web PDF candidate preserves the existing PDF generation service and native d
 PR run 50569388833 passed Flutter analysis/tests, web compilation, the independent cipher probe, actual OPFS ciphertext and offline recovery, and rejection of the wrong backup key. The correct-key restore reported success, but Flutter exposed the same snackbar in both the accessibility tree and its live announcement; Playwright strict mode stopped before testing the reopened recovery vault or PDF. Match the exact success text without requiring a unique duplicate announcement; retain all subsequent patient, sentinel, ciphertext and offline restart assertions. Run both backup and PDF smokes even when one fails and require both exit codes to be zero for CI success. This is a test reliability change, not a relaxation of release gates.
 
 Push run 50569385060 repeated and fully passed the encrypted backup/restore smoke. Full Chromium also reported inline PDF support, unlocked a fresh vault offline, created the synthetic PDF patient and created an empty weekly plan. It stopped before selecting a food because Flutter exposed the summary as a group named “Resumen semanal Días planificados: 0 de 7”, not a separate text node. Match the actual accessible group at both zero and one planned day, and require the USDA source checkbox to become checked. The test has not yet generated or validated a PDF. The feature remains a private candidate until both browser gates pass.
+
+### Offline PDF and public catalog verified
+
+Runs 50572076035 and 50572081886 passed on the single-connection web catalog installer. Both checked offline USDA search, synthetic weekly plan, PDF preview and matching download, independent content extraction, free attribution, Blob revocation and encrypted restore. Visual review in normal Chrome and Edge profiles remains outstanding.
+
+The vault screen checks persistence on entry. Only the explicit button requests permission. Clearing site data or deleting the profile can still remove local records. Keep a separate encrypted backup. Test granted, denied, unavailable and blocked APIs, the data-loss warning and status before unlocking. Keep real clinical use and live payments disabled pending release acceptance.

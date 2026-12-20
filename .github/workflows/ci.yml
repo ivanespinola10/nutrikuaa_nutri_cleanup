@@ -80,6 +80,9 @@ jobs:
       - name: Generate verified offline cache
         run: python3 tools/build_web_pwa.py
 
+      - name: Verify storage permission handling
+        run: node --test tools/web_storage_test.cjs
+
       - name: Install browser smoke test dependencies
         run: |
           npm install --prefix /tmp/nutri-browser --no-package-lock --no-audit --no-fund playwright@1.51.1

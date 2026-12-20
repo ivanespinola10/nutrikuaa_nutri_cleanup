@@ -166,6 +166,22 @@ async function verifyPersistedCiphertext(page) {
     });
     await page.goto(origin + '/', { waitUntil: 'load', timeout });
     await page.waitForFunction(() => window.nutriPwaStatus?.offlineReady === true, null, {timeout: 180000});
+    const storageStatus = async () => {
+      const state = await page.evaluate(() => window.nutriPwaStatus.persisted);
+      const message = state === true ? 'Almacenamiento persistente confirmado.'
+        : state === false ? 'El navegador no ha concedido almacenamiento persistente.'
+        : 'No se pudo verificar la persistencia del almacenamiento.';
+      await page.getByText(message, {exact: false}).first().waitFor({timeout: 15000});
+      return state;
+    };
+    await page.getByText('Si borras los datos del sitio', {exact: false}).first().waitFor({timeout: 45000});
+    await page.waitForFunction(() => window.nutriPwaStatus.persistenceChecks >= 1, null, {timeout: 15000});
+    if ((await storageStatus()) !== true) {
+      await page.getByRole('button', {name: 'Solicitar almacenamiento persistente'}).click();
+      await page.waitForFunction(() => window.nutriPwaStatus.persistenceChecks >= 2, null, {timeout: 15000});
+      await storageStatus();
+    }
+    console.log('Browser storage status and data-clearing warning verified');
     await enterPassword(page, 'Contraseña local', password);
     await enterPassword(page, 'Confirmar contraseña local', password);
     await page.getByRole('button', {name: 'Crear y continuar'}).click();

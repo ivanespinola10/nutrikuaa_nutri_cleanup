@@ -5,6 +5,8 @@ import '../data/database_platform.dart';
 import '../data/nutri_database.dart';
 import '../localization/nutri_i18n.dart';
 import 'local_access_gate.dart';
+import 'storage_persistence_stub.dart'
+    if (dart.library.js_interop) 'storage_persistence_web.dart';
 
 const _clinicalQaLogs = bool.fromEnvironment('NUTRI_CLINICAL_QA_LOGS');
 void _qa(String phase) { if (_clinicalQaLogs) debugPrint('NUTRI_QA vault $phase'); }
@@ -26,11 +28,31 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
   bool _unlocked = false;
   bool _busy = false;
   String? _error;
+  bool? _persisted;
+  bool _checkingStorage = true;
+
+  Future<void> _checkStorage({bool request = false}) async {
+    if (request) setState(() => _checkingStorage = true);
+    bool? result;
+    try {
+      result = await storagePersistence(request).timeout(
+        const Duration(seconds: 10),
+      );
+    } catch (_) {
+      result = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _persisted = result;
+      _checkingStorage = false;
+    });
+  }
 
   @override
   void initState() {
     super.initState();
     _inspect();
+    _checkStorage();
   }
 
   Future<void> _inspect() async {
@@ -124,6 +146,26 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
                     textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 const Text('Sin cuenta ni conexión obligatoria. La contraseña no se guarda ni puede recuperarse. Conserva un respaldo cifrado externo. RC: utiliza solo datos ficticios.'),
+                const SizedBox(height: 12),
+                const Text(
+                  'Si borras los datos del sitio o eliminas este perfil del navegador, perderás los registros locales incluso con almacenamiento persistente. Usa un perfil normal y guarda el respaldo fuera del navegador.',
+                ),
+                const SizedBox(height: 8),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(_checkingStorage
+                      ? 'Comprobando almacenamiento…'
+                      : switch (_persisted) {
+                          true => 'Almacenamiento persistente confirmado.',
+                          false => 'El navegador no ha concedido almacenamiento persistente.',
+                          null => 'No se pudo verificar la persistencia del almacenamiento.',
+                        }),
+                ),
+                if (!_checkingStorage && _persisted != true && !_inspectionFailed)
+                  TextButton(
+                    onPressed: _busy ? null : () => _checkStorage(request: true),
+                    child: const Text('Solicitar almacenamiento persistente'),
+                  ),
                 if (_legacy) ...[
                   const SizedBox(height: 12),
                   const Text('Se detectó una base anterior. No se ha modificado ni eliminado. Exporta un respaldo cifrado desde la versión anterior y restáuralo en esta versión. Los expedientes anteriores no aparecen automáticamente.'),
