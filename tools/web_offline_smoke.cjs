@@ -72,9 +72,18 @@ async function openSettings(page) {
   await page.getByRole('button', {name: 'Crear backup .nutrikuaa', exact: true})
     .waitFor({timeout: 45000});
 }
+async function startNewPatient(page) {
+  const create = page.getByRole('button', {name: 'Crear paciente', exact: true});
+  // An in-flight refresh can leave the existing record selected. Never
+  // type into an edit form. Retry only the non-destructive New action.
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('button', {name: 'Nuevo paciente', exact: true}).click();
+    if (await create.waitFor({timeout: 3500}).then(() => true, () => false)) return;
+  }
+  throw Error('New patient form did not open');
+}
 async function createPatient(page, firstName, lastName) {
-  await openPatients(page);
-  await page.getByRole('button', {name: 'Nuevo paciente', exact: true}).click();
+  await startNewPatient(page);
   await enterText(page, 'Nombre', firstName);
   await enterText(page, 'Apellido', lastName);
   await page.getByRole('button', {name: 'Crear paciente', exact: true}).click({timeout: 45000});
@@ -233,6 +242,7 @@ async function verifyPersistedCiphertext(page) {
     // close the document (including its dedicated worker) and reopen it.
     await offlinePage.getByRole('button', {name: 'Empezar gratis'}).click();
     await offlinePage.getByRole('button', {name: 'Aceptar y continuar'}).click({timeout: 45000});
+    await openPatients(offlinePage);
     await createPatient(offlinePage, syntheticFirstName, syntheticLastName);
     console.log('Synthetic patient created via the actual application while offline');
     await offlinePage.close();
@@ -320,7 +330,7 @@ async function verifyPersistedCiphertext(page) {
     // The restored record counts toward the free tier even after reopening.
     await createPatient(restoredPage, 'QA_DOS', syntheticLastName);
     await createPatient(restoredPage, 'QA_TRES', syntheticLastName);
-    await restoredPage.getByRole('button', {name: 'Nuevo paciente', exact: true}).click();
+    await startNewPatient(restoredPage);
     await enterText(restoredPage, 'Nombre', 'QA_CUATRO');
     await enterText(restoredPage, 'Apellido', syntheticLastName);
     await restoredPage.getByRole('button', {name: 'Crear paciente', exact: true}).click();
