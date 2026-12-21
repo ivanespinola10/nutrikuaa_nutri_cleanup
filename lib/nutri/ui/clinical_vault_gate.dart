@@ -5,6 +5,8 @@ import '../data/database_platform.dart';
 import '../data/nutri_database.dart';
 import '../localization/nutri_i18n.dart';
 import 'local_access_gate.dart';
+import 'session_restart_stub.dart'
+    if (dart.library.js_interop) 'session_restart_web.dart';
 import 'storage_persistence_stub.dart'
     if (dart.library.js_interop) 'storage_persistence_web.dart';
 
@@ -72,6 +74,59 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
     }
   }
 
+  bool _signingOut = false;
+
+  Future<void> _signOut() async {
+    if (!_unlocked || _signingOut) return;
+    _signingOut = true;
+    final language = NutriI18n.languageCode;
+    String tr(String es, String en, String pt) =>
+        language == 'en' ? en : language == 'pt' ? pt : es;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(tr('¿Cerrar sesión?', 'Sign out?', 'Encerrar sessão?')),
+        content: Text(tr(
+          'Para volver a entrar necesitarás tu contraseña local. Los datos guardados y tu licencia se conservarán. Se perderán los cambios sin guardar.',
+          'You will need your local password to return. Saved data and your license will remain. Unsaved edits will be lost.',
+          'Você precisará da senha local para voltar. Os dados salvos e a licença serão mantidos. Alterações não salvas serão perdidas.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(tr('Cancelar', 'Cancel', 'Cancelar')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(tr('Cerrar y bloquear', 'Sign out and lock', 'Sair e bloquear')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) {
+      _signingOut = false;
+      return;
+    }
+    ScaffoldMessenger.of(context).clearSnackBars();
+    setState(() {
+      _unlocked = false;
+      _loading = true;
+      _exists = true;
+    });
+    clearClinicalVaultPassword();
+    try {
+      await NutriDatabase.instance.close().timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // Remain locked. A full reload also discards the dedicated worker.
+    }
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _inspectionFailed = true;
+    });
+    restartLockedSession();
+  }
+
   Future<void> _unlock() async {
     if (_busy || _inspectionFailed || _loading) return;
     final password = _password.text;
@@ -127,7 +182,7 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
 
   @override
   Widget build(BuildContext context) {
-    if (_unlocked) return const LocalAccessGate();
+    if (_unlocked) return LocalAccessGate(onSignOut: _signOut);
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(

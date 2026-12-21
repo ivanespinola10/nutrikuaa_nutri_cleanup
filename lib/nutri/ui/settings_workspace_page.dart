@@ -10,6 +10,7 @@ import '../localization/nutri_i18n.dart';
 import 'license_settings_card.dart';
 
 class SettingsWorkspacePage extends StatefulWidget {
+  final Future<void> Function()? onSignOut;
   final VoidCallback onDataRestored;
   final VoidCallback onSettingsChanged;
   final CommercialAccess access;
@@ -17,6 +18,7 @@ class SettingsWorkspacePage extends StatefulWidget {
 
   const SettingsWorkspacePage({
     super.key,
+    this.onSignOut,
     required this.onDataRestored,
     required this.onSettingsChanged,
     this.access = const CommercialAccess.free(),
@@ -419,6 +421,19 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (widget.onSignOut != null)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.lock_outline),
+                            label: Text(switch (NutriI18n.languageCode) {
+                              'en' => 'Sign out',
+                              'pt' => 'Encerrar sessão',
+                              _ => 'Cerrar sesión',
+                            }),
+                            onPressed: _busy ? null : widget.onSignOut,
+                          ),
+                        ),
                       LicenseSettingsCard(
                         access: widget.access,
                         onAccessChanged: widget.onAccessChanged,

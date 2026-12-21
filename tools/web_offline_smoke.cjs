@@ -350,7 +350,24 @@ async function verifyPersistedCiphertext(page) {
     }
     assert.equal(await verify.getByText('QA_CUATRO', {exact: false}).count(), 0);
     console.log('Free tier verified offline: three saved, fourth blocked, original three retained after restart');
-    checkRecovery(3);
+    await openSettings(verify);
+    await verify.mouse.wheel(0, -3000);
+    await verify.waitForTimeout(400);
+    const logout = verify.getByRole('button', {name: 'Cerrar sesión', exact: true});
+    await logout.click();
+    await verify.getByRole('button', {name: 'Cancelar', exact: true}).click();
+    await logout.click();
+    await verify.getByRole('button', {name: 'Cerrar y bloquear', exact: true}).click();
+    await verify.getByRole('button', {name: 'Desbloquear', exact: true}).waitFor({timeout: 45000});
+    assert.equal(await verify.getByText(syntheticPatient, {exact: false}).count(), 0);
+    await enterPassword(verify, 'Contraseña local', recoveryVaultPassword);
+    await verify.getByRole('button', {name: 'Desbloquear', exact: true}).click();
+    await openPatients(verify);
+    for (const first of [syntheticFirstName, 'QA_DOS', 'QA_TRES']) {
+      await verify.getByText(first + ' ' + syntheticLastName, {exact: false}).first().waitFor({timeout: 15000});
+    }
+    console.log('Offline sign-out cancelled, confirmed, locked, and reopened with all three patients');
+    checkRecovery(4);
     await recoveryContext.close();
     assert.equal(external.length, 0, 'Unexpected external request during full offline workflow: ' + external.join(', '));
   } catch (error) {

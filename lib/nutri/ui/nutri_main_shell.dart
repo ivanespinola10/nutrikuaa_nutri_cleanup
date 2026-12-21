@@ -213,7 +213,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                       ),
                       if (widget.onSignOut != null)
                         IconButton(
-                          tooltip: 'Cerrar sesión',
+                          tooltip: 'Bloquear expedientes',
                           icon: const Icon(Icons.logout),
                           onPressed: () => widget.onSignOut!(),
                         ),
@@ -292,6 +292,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                         onFoodCatalogModeChanged: _changeFoodCatalogMode,
                       ),
                       SettingsWorkspacePage(
+                        onSignOut: widget.onSignOut,
                         onDataRestored: _handleDataRestored,
                         onSettingsChanged: _handleSettingsChanged,
                         access: widget.access,
@@ -345,6 +346,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                 onFoodCatalogModeChanged: _changeFoodCatalogMode,
               ),
               SettingsWorkspacePage(
+                onSignOut: widget.onSignOut,
                 onDataRestored: _handleDataRestored,
                 onSettingsChanged: _handleSettingsChanged,
                 access: widget.access,

@@ -12,7 +12,8 @@ import '../licensing/signed_entitlement_store.dart';
 import 'nutri_main_shell.dart';
 
 class LocalAccessGate extends StatefulWidget {
-  const LocalAccessGate({super.key});
+  const LocalAccessGate({super.key, this.onSignOut});
+  final Future<void> Function()? onSignOut;
 
   @override
   State<LocalAccessGate> createState() => _LocalAccessGateState();
@@ -218,6 +219,7 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
 
     if (_accepted) {
       return NutriMainShell(
+        onSignOut: widget.onSignOut,
         initialIndex: _initialWorkspaceIndex,
         access: _access,
         onAccessChanged: _handleAccessChanged,
