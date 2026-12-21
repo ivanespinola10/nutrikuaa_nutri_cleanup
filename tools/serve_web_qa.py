@@ -22,4 +22,13 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", 8080), Handler).serve_forever()
+    import sys
+    import webbrowser
+    preview = "--preview" in sys.argv
+    port = 18763 if preview else 8080
+    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+        if preview:
+            url = f"http://127.0.0.1:{port}/"
+            print("Solo datos ficticios. Abre Chrome o Edge en", url, flush=True)
+            webbrowser.open(url)
+        server.serve_forever()

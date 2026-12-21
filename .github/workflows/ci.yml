@@ -38,7 +38,10 @@ jobs:
           node-version: '22'
 
       - name: Install licensing dependencies
-        run: npm install --prefix functions --ignore-scripts --no-audit --no-fund
+        run: |
+          npm view @firebase/util@1.15.3 engines
+          npm install --prefix functions --engine-strict --ignore-scripts --no-audit --no-fund
+          npm ls --prefix functions @firebase/util
 
       - name: Load licensing function
         run: node -e "require('./functions/index.js')"
@@ -126,7 +129,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nutrikuaa-nutri-web-qa-${{ github.sha }}
-          path: build/web/
+          path: |
+            build/web/
+            firebase.json
+            tools/serve_web_qa.py
+            Probar-Nutri.cmd
+            PRUEBA-NUTRI.txt
           retention-days: 14
 
       - name: Test offline USDA catalog builder

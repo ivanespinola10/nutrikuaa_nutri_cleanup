@@ -317,7 +317,30 @@ async function verifyPersistedCiphertext(page) {
     await restoredPage.getByText(syntheticPatient, {exact: false}).first().waitFor({timeout: 45000});
     assert.equal(await restoredPage.getByText(sentinelFirstName + ' ' + syntheticLastName, {exact: false}).count(), 0);
     console.log('Encrypted backup restored into independent vault and patient recovered after offline restart');
-    checkRecovery(2);
+    // The restored record counts toward the free tier even after reopening.
+    await createPatient(restoredPage, 'QA_DOS', syntheticLastName);
+    await createPatient(restoredPage, 'QA_TRES', syntheticLastName);
+    await restoredPage.getByRole('button', {name: 'Nuevo paciente', exact: true}).click();
+    await enterText(restoredPage, 'Nombre', 'QA_CUATRO');
+    await enterText(restoredPage, 'Apellido', syntheticLastName);
+    await restoredPage.getByRole('button', {name: 'Crear paciente', exact: true}).click();
+    await restoredPage.getByText('Gratis permite hasta 3 pacientes activos', {exact: false})
+      .first().waitFor({timeout: 15000});
+    await restoredPage.getByRole('button', {name: 'Entendido', exact: true}).click();
+    await restoredPage.close();
+    const verify = await recoveryContext.newPage();
+    activePage = verify;
+    observe(verify);
+    await verify.goto(origin + '/', {waitUntil: 'load', timeout});
+    await enterPassword(verify, 'Contraseña local', recoveryVaultPassword);
+    await verify.getByRole('button', {name: 'Desbloquear', exact: true}).click();
+    await openPatients(verify);
+    for (const first of [syntheticFirstName, 'QA_DOS', 'QA_TRES']) {
+      await verify.getByText(first + ' ' + syntheticLastName, {exact: false}).first().waitFor({timeout: 15000});
+    }
+    assert.equal(await verify.getByText('QA_CUATRO', {exact: false}).count(), 0);
+    console.log('Free tier verified offline: three saved, fourth blocked, original three retained after restart');
+    checkRecovery(3);
     await recoveryContext.close();
     assert.equal(external.length, 0, 'Unexpected external request during full offline workflow: ' + external.join(', '));
   } catch (error) {
