@@ -133,7 +133,7 @@ async function reveal(page, locator, label) {
     await button(page, 'Revisar y exportar').click({timeout: 45000});
     const generate = button(page, 'Generar vista previa PDF');
     if (premium) {
-      const field = 'Pie del documento (opcional)';
+      const field = /^Pie del documento \(opcional\)(?:\s|$)/;
       await reveal(page, page.getByRole('textbox', {name: field, exact: true}), field);
       await fillVerified(page, field, 'NUTRIQA CONSULTORIO 4821');
       await reveal(page, generate, 'Generar PDF');
