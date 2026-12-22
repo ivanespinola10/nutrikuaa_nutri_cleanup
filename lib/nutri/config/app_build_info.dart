@@ -8,5 +8,15 @@ class NutriBuildInfo {
   static const isProduction = clinicalStorageEncrypted &&
       bool.fromEnvironment('NUTRI_PRODUCTION', defaultValue: false);
 
+  // Private functional fixture. Never persist a simulated entitlement.
+  static const previewRequested = bool.fromEnvironment('NUTRI_PREMIUM_PREVIEW');
+  static bool get premiumPreview =>
+      previewRequested &&
+      !const bool.fromEnvironment('NUTRI_PRODUCTION') &&
+      !const bool.fromEnvironment('NUTRI_ALLOW_LIVE_DODO') &&
+      const String.fromEnvironment('NUTRI_LICENSE_SERVICE_URL') == '' &&
+      const String.fromEnvironment('NUTRI_DODO_CHECKOUT_URL') == '' &&
+      Uri.base.origin == 'http://127.0.0.1:18764';
+
   static const displayLabel = isProduction ? version : '$stage · $version';
 }

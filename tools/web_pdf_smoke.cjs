@@ -8,7 +8,8 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { chromium } = require('playwright');
 
-const origin = 'http://127.0.0.1:8080';
+const premium = process.argv.includes('--premium');
+const origin = premium ? 'http://127.0.0.1:18764' : 'http://127.0.0.1:8080';
 const password = 'synthetic-pdf-vault-9CD487';
 const firstName = 'NUTRIQA_PDF_9CD487';
 const lastName = 'SOLO PRUEBA';
@@ -68,7 +69,7 @@ async function reveal(page, locator, label) {
   let page;
   try {
     const context = await browser.newContext({viewport: {width: 1440, height: 1500}});
-    const checkPolicy = await require('./web_policy.cjs')(context);
+    const checkPolicy = await require('./web_policy.cjs')(context, origin);
     const external = [];
     context.on('request', req => {
       if (/^https?:/.test(req.url()) && !req.url().startsWith(origin + '/')) external.push(new URL(req.url()).origin);
@@ -87,7 +88,7 @@ async function reveal(page, locator, label) {
     await fillVerified(page, 'Contraseña local', password);
     await fillVerified(page, 'Confirmar contraseña local', password);
     await button(page, 'Crear y continuar').click();
-    await button(page, 'Empezar gratis').click({timeout: 45000});
+    await button(page, premium ? 'Probar Premium' : 'Empezar gratis').click({timeout: 45000});
     await button(page, 'Aceptar y continuar').click({timeout: 45000});
 
     await navigate(page, 'Pacientes');
@@ -131,6 +132,12 @@ async function reveal(page, locator, label) {
 
     await button(page, 'Revisar y exportar').click({timeout: 45000});
     const generate = button(page, 'Generar vista previa PDF');
+    if (premium) {
+      const field = 'Pie del documento (opcional)';
+      await reveal(page, page.getByRole('textbox', {name: field, exact: true}), field);
+      await fillVerified(page, field, 'NUTRIQA CONSULTORIO 4821');
+      await reveal(page, generate, 'Generar PDF');
+    }
     await generate.click({timeout: 45000});
     // Preserve the product's incomplete-plan warning. This is a synthetic
     // one-item fixture, not a plan to be used by a real patient.
@@ -173,9 +180,15 @@ async function reveal(page, locator, label) {
     assert(content.includes(firstName) && content.includes(lastName), 'PDF is missing the synthetic patient');
     assert(/banana|pl[aá]tano/i.test(content), 'PDF is missing the selected food');
     assert(/150(?:[.,]0+)?\s*g/i.test(content), 'PDF is missing the selected quantity');
-    assert(/Generado con Nutrikuaa Nutri\s*-\s*Versión Gratuita/i.test(content),
-      'Missing free-edition PDF attribution');
-    console.log('Downloaded PDF matches offline local preview and contains the expected synthetic record, food, quantity, and free attribution');
+    if (premium) {
+      assert(content.includes('NUTRIQA CONSULTORIO 4821'), 'Personalized footer missing');
+      assert(!content.includes('Versión Gratuita'), 'Free footer still present');
+      console.log('Premium offline PDF and custom footer verified');
+    } else {
+      assert(/Generado con Nutrikuaa Nutri\s*-\s*Versión Gratuita/i.test(content),
+        'Missing free-edition PDF attribution');
+      console.log('Free offline PDF and attribution verified');
+    }
 
     const option = choice(page, 'Mostrar resumen nutricional diario');
     await reveal(page, option, 'Mostrar resumen nutricional diario');
@@ -185,8 +198,32 @@ async function reveal(page, locator, label) {
       try { await fetch(url); return false; } catch (_) { return true; }
     }, src), 'Old PDF object URL was not revoked after preview invalidation');
     console.log('Local preview URL revoked after document options changed');
+    if (premium) {
+      await navigate(page, 'Pacientes');
+      for (const name of ['DOS', 'TRES', 'CUATRO']) {
+        const create = button(page, 'Crear paciente');
+        for (let attempt = 0; attempt < 3; attempt++) {
+          await button(page, 'Nuevo paciente').click();
+          if (await create.waitFor({timeout: 3500}).then(() => true, () => false)) break;
+        }
+        await create.waitFor({timeout: 5000});
+        await fillVerified(page, 'Nombre', name);
+        await fillVerified(page, 'Apellido', lastName);
+        await create.click();
+        await button(page, 'Guardar ficha y objetivos').waitFor({timeout: 15000});
+        await page.getByText(name + ' ' + lastName, {exact: false}).first().waitFor({timeout: 15000});
+      }
+      await page.reload({waitUntil: 'load'});
+      await fillVerified(page, 'Contraseña local', password);
+      await button(page, 'Desbloquear').click();
+      await navigate(page, 'Pacientes');
+      for (const name of [firstName, 'DOS', 'TRES', 'CUATRO']) {
+        await page.getByText(name + ' ' + lastName, {exact: false}).first().waitFor({timeout: 15000});
+      }
+      console.log('Premium four synthetic patients recovered offline');
+    }
     assert.equal(external.length, 0, 'Unexpected external requests during PDF flow: ' + external.join(', '));
-    checkPolicy(1);
+    checkPolicy(premium ? 2 : 1);
     await context.close();
   } catch (error) {
     if (page && !page.isClosed()) {

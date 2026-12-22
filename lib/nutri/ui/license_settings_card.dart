@@ -1,3 +1,4 @@
+import '../config/app_build_info.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -173,6 +174,13 @@ class _LicenseSettingsCardState extends State<LicenseSettingsCard> {
 
   @override
   Widget build(BuildContext context) {
+    if (NutriBuildInfo.premiumPreview) {
+      return const Card(child: ListTile(
+        leading: Icon(Icons.workspace_premium_outlined),
+        title: Text('Premium de prueba'),
+        subtitle: Text('Pacientes ilimitados y PDF personalizado. No se ha activado una licencia ni se realizarán cobros.'),
+      ));
+    }
     final premium = widget.access.isPremium;
     final activationReady = NutriLicenseConfig.isActivationConfigured;
 

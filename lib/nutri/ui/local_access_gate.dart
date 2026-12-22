@@ -221,7 +221,7 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
       return NutriMainShell(
         onSignOut: widget.onSignOut,
         initialIndex: _initialWorkspaceIndex,
-        access: _access,
+        access: NutriBuildInfo.premiumPreview ? const CommercialAccess.premium() : _access,
         onAccessChanged: _handleAccessChanged,
       );
     }
@@ -276,9 +276,10 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
                       FilledButton.icon(
                         onPressed: _licensingBusy ? null : () => _acceptAndOpen(),
                         icon: const Icon(Icons.arrow_forward),
-                        label: const Text('Empezar gratis'),
+                        label: Text(NutriBuildInfo.premiumPreview ? 'Probar Premium' : 'Empezar gratis'),
                       ),
                       const SizedBox(height: 10),
+                      if (!NutriBuildInfo.premiumPreview) ...[
                       OutlinedButton.icon(
                         onPressed: _licensingBusy ? null : _openCheckout,
                         icon: const Icon(Icons.workspace_premium_outlined),
@@ -295,6 +296,7 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
                         ),
                       ),
                       const SizedBox(height: 10),
+                      ],
                       TextButton.icon(
                         onPressed: () =>
                             _acceptAndOpen(initialWorkspaceIndex: 5),

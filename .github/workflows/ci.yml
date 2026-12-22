@@ -137,6 +137,35 @@ jobs:
             PRUEBA-NUTRI.txt
           retention-days: 14
 
+      - name: Build isolated loopback Premium preview
+        run: |
+          mv build/web "$RUNNER_TEMP/free-web"
+          dart run tools/setup_sqlite_web.dart
+          flutter build web --release --pwa-strategy=none --no-web-resources-cdn --dart-define=NUTRI_PREMIUM_PREVIEW=true
+          python3 tools/build_web_pwa.py
+
+      - name: Verify Premium PDF and fourth patient offline
+        env:
+          NODE_PATH: /tmp/nutri-browser/node_modules
+        run: |
+          python3 tools/serve_web_qa.py --premium &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for attempt in {1..30}; do curl -fsS http://127.0.0.1:18764/ >/dev/null && break; sleep 1; done
+          node tools/web_pdf_smoke.cjs --premium
+
+      - name: Keep private Premium preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: nutrikuaa-premium-qa-${{ github.sha }}
+          path: |
+            build/web/
+            firebase.json
+            tools/serve_web_qa.py
+            Probar-Premium.cmd
+            PRUEBA-PREMIUM.txt
+          retention-days: 14
+
       - name: Test offline USDA catalog builder
         run: python3 tools/food_importer/test_import_usda.py
 

@@ -4,12 +4,12 @@ const policy = require('../firebase.json').hosting.headers
   .find(rule => rule.source === '**').headers
   .find(header => /^Content-Security-Policy(-Report-Only)?$/i.test(header.key)).value;
 
-module.exports = async function watchPolicy(context) {
+module.exports = async function watchPolicy(context, origin = 'http://127.0.0.1:8080') {
   const errors = [];
   let documents = 0;
   context.on('response', response => {
     if (response.request().resourceType() !== 'document' ||
-        !response.url().startsWith('http://127.0.0.1:8080/')) return;
+        !response.url().startsWith(origin + '/')) return;
     documents++;
     if (response.headers()['content-security-policy'] !== policy) errors.push('missing or changed CSP');
   });

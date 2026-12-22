@@ -164,11 +164,11 @@ class _NutriMainShellState extends State<NutriMainShell> {
       preferredSize: const Size.fromHeight(40),
       child: Material(
         color: Theme.of(context).colorScheme.tertiaryContainer,
-        child: const SafeArea(
+        child: SafeArea(
           bottom: false,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Center(child: Text('RC: solo pacientes ficticios. / Test data only. / Apenas dados fictícios.', textAlign: TextAlign.center)),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Center(child: Text(NutriBuildInfo.premiumPreview ? 'Premium de prueba · Sin cobros · Solo datos ficticios' : 'RC: solo pacientes ficticios. / Test data only. / Apenas dados fictícios.', textAlign: TextAlign.center)),
           ),
         ),
       ),

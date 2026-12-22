@@ -3,7 +3,7 @@ import json
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-hosting = json.loads(Path("firebase.json").read_text())["hosting"]
+hosting = json.loads(Path("firebase.json").read_text(encoding="utf-8"))["hosting"]
 headers = {item["key"]: item["value"] for rule in hosting["headers"]
            if rule["source"] == "**" for item in rule["headers"]}
 policy = "Content-Security-Policy"
@@ -25,7 +25,7 @@ if __name__ == "__main__":
     import sys
     import webbrowser
     preview = "--preview" in sys.argv
-    port = 18763 if preview else 8080
+    port = 18764 if '--premium' in sys.argv else (18763 if preview else 8080)
     with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
         if preview:
             url = f"http://127.0.0.1:{port}/"
