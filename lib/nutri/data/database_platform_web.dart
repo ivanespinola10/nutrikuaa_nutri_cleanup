@@ -4,6 +4,8 @@ import 'dart:js_interop';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
+import 'package:web/web.dart' as web;
+
 @JS('nutriAcquireVaultLock')
 external JSPromise<JSBoolean> _acquireVaultLock();
 
@@ -21,9 +23,37 @@ final _cipherOptions = SqfliteFfiWebOptions(
   opfs: true,
 );
 final _clinicalFactory = createDatabaseFactoryFfiWeb(options: _cipherOptions);
-final _clinicalPath = sqfliteFfiWebEncryptedDatabasePath(
-  _vaultName, options: _cipherOptions,
+// Persist only an opaque slot number. Never move, replace or delete a vault.
+// The selected path stays fixed for the lifetime of the worker.
+const _slotKey = 'nutrikuaa.vault.slot';
+final clinicalSlot = _readSlot();
+int _readSlot() {
+  final n = int.parse(web.window.localStorage.getItem(_slotKey) ?? '1');
+  if (n < 1 || n > 999999) throw StateError('Invalid vault slot');
+  return n;
+}
+
+String _pathFor(int n) => sqfliteFfiWebEncryptedDatabasePath(
+  n == 1 ? _vaultName : 'nutrikuaa_clinical_slot_$n.db',
+  options: _cipherOptions,
 );
+final _clinicalPath = _pathFor(clinicalSlot);
+
+Future<bool> nextVaultExists() async {
+  await _requireClinicalLock();
+  return _clinicalFactory.databaseExists(_pathFor(clinicalSlot + 1));
+}
+
+Future<void> selectLockedSlot(int n, {required bool create}) async {
+  await _requireClinicalLock();
+  if (_password != null || n < 1 || n > 999999 ||
+      (clinicalSlot - n).abs() != 1 || _readSlot() != clinicalSlot ||
+      (create && (n <= clinicalSlot || !await clinicalVaultExists())) ||
+      await _clinicalFactory.databaseExists(_pathFor(n)) == create) {
+    throw StateError('Cannot select this vault');
+  }
+  web.window.localStorage.setItem(_slotKey, n.toString());
+}
 String? _password;
 Future<bool>? _opfsAvailability;
 

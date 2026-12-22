@@ -360,6 +360,15 @@ async function verifyPersistedCiphertext(page) {
     await verify.getByRole('button', {name: 'Cerrar y bloquear', exact: true}).click();
     await verify.getByRole('button', {name: 'Desbloquear', exact: true}).waitFor({timeout: 45000});
     assert.equal(await verify.getByText(syntheticPatient, {exact: false}).count(), 0);
+    const lockedButton = name => verify.getByRole('button', {name, exact: true});
+    await lockedButton('Olvidé mi contraseña').click();
+    await lockedButton('Cancelar').click();
+    await lockedButton('Olvidé mi contraseña').click();
+    await lockedButton('Crear espacio nuevo').click();
+    await lockedButton('Crear y continuar').waitFor({timeout: 45000});
+    await lockedButton('Volver al espacio anterior').click();
+    await lockedButton('Desbloquear').waitFor({timeout: 45000});
+    console.log('Offline recovery cancelled, new slot selected, original vault selected again');
     await enterPassword(verify, 'Contraseña local', recoveryVaultPassword);
     await verify.getByRole('button', {name: 'Desbloquear', exact: true}).click();
     await openPatients(verify);

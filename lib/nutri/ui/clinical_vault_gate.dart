@@ -25,6 +25,7 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
   final _confirmation = TextEditingController();
   bool _loading = true;
   bool _inspectionFailed = false;
+  bool _hasNext = false;
   bool _exists = false;
   bool _legacy = false;
   bool _unlocked = false;
@@ -61,6 +62,7 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
     if (mounted) setState(() { _loading = true; _inspectionFailed = false; _error = null; });
     try {
       final exists = await clinicalVaultExists();
+      _hasNext = await nextVaultExists();
       final legacy = await legacyClinicalDatabaseExists();
       if (!mounted) return;
       setState(() { _exists = exists; _legacy = legacy; _loading = false; });
@@ -71,6 +73,49 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
         _inspectionFailed = true;
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _switch(int slot, {bool create = false}) async {
+    if (_busy || _unlocked || _inspectionFailed) return;
+    setState(() { _busy = true; _loading = true; });
+    _password.clear();
+    _confirmation.clear();
+    try {
+      await selectLockedSlot(slot, create: create);
+      restartLockedSession();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _inspectionFailed = true;
+        _error = 'No se pudo cambiar de espacio. No se eliminó ningún registro.';
+      });
+    }
+  }
+
+  Future<void> _forgot() async {
+    if (_busy || !_exists) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        scrollable: true,
+        title: const Text('¿Olvidaste tu contraseña?'),
+        content: Text(
+          'La contraseña local no se puede recuperar. El espacio actual seguirá cifrado y solo podrás abrirlo con su contraseña original. No borres los datos del sitio.\\n\\n'
+          '${_hasNext ? "Pasá al espacio siguiente hasta llegar al último para crear uno nuevo." : "Podés empezar de cero en un espacio vacío con una contraseña nueva."}\\n\\n'
+          '¿Tenés un respaldo .nutrikuaa? En el espacio nuevo, entrá en Configuración → Restaurar backup. Necesitarás la contraseña del respaldo.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true),
+            child: Text(_hasNext ? 'Ir al siguiente' : 'Crear espacio nuevo')),
+        ],
+      ),
+    );
+    if (mounted && confirmed == true) {
+      await _switch(clinicalSlot + 1, create: !_hasNext);
     }
   }
 
@@ -249,6 +294,20 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
                   const SizedBox(height: 16),
                   FilledButton(onPressed: _busy ? null : _unlock,
                     child: Text(_busy ? 'Abriendo...' : _exists ? 'Desbloquear' : 'Crear y continuar')),
+                  if (_exists)
+                    TextButton(onPressed: _busy ? null : _forgot,
+                      child: const Text('Olvidé mi contraseña')),
+                  if (clinicalSlot > 1 || _hasNext) ...[
+                    Text('Espacio local $clinicalSlot', textAlign: TextAlign.center),
+                    if (!_exists)
+                      const Text('Creá una contraseña nueva. Para recuperar una copia, usá Configuración → Restaurar backup.'),
+                    if (clinicalSlot > 1)
+                      TextButton(onPressed: _busy ? null : () => _switch(clinicalSlot - 1),
+                        child: const Text('Volver al espacio anterior')),
+                    if (_hasNext)
+                      TextButton(onPressed: _busy ? null : () => _switch(clinicalSlot + 1),
+                        child: const Text('Espacio siguiente')),
+                  ],
                 ],
               ],
             ),

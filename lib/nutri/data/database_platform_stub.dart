@@ -23,3 +23,8 @@ Future<Database> openClinicalDatabase({
   required Future<void> Function(Database, int) onCreate,
   required Future<void> Function(Database, int, int) onUpgrade,
 }) async => throw UnsupportedError('The clinical vault is supported only on Web.');
+
+const clinicalSlot = 1;
+Future<bool> nextVaultExists() async => false;
+Future<void> selectLockedSlot(int n, {required bool create}) async =>
+    throw UnsupportedError('Web only');
