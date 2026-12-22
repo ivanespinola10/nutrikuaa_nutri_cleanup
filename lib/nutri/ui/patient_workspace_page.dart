@@ -1583,7 +1583,7 @@ class _PatientWorkspacePageState extends State<PatientWorkspacePage> {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.calendar_view_week_outlined),
                   title: Text(plan.name),
-                  subtitle: Text(end == null ? start : '$start → $end'),
+                  subtitle: Text(end == null ? start : '$start - $end'),
                 );
               }),
           ],
