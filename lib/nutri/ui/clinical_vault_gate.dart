@@ -104,7 +104,7 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
         content: Text(
           'La contraseña local no se puede recuperar. El espacio actual seguirá cifrado y solo podrás abrirlo con su contraseña original. No borres los datos del sitio.\\n\\n'
           '${_hasNext ? "Pasá al espacio siguiente hasta llegar al último para crear uno nuevo." : "Podés empezar de cero en un espacio vacío con una contraseña nueva."}\\n\\n'
-          '¿Tenés un respaldo .nutrikuaa? En el espacio nuevo, entrá en Configuración → Restaurar backup. Necesitarás la contraseña del respaldo.',
+          '¿Tenés un respaldo .nutrikuaa? En el espacio nuevo, entrá en Configuración y elegí Restaurar backup. Necesitarás la contraseña del respaldo.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false),
@@ -300,7 +300,7 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
                   if (clinicalSlot > 1 || _hasNext) ...[
                     Text('Espacio local $clinicalSlot', textAlign: TextAlign.center),
                     if (!_exists)
-                      const Text('Creá una contraseña nueva. Para recuperar una copia, usá Configuración → Restaurar backup.'),
+                      const Text('Creá una contraseña nueva. Para recuperar una copia, entrá en Configuración y elegí Restaurar backup.'),
                     if (clinicalSlot > 1)
                       TextButton(onPressed: _busy ? null : () => _switch(clinicalSlot - 1),
                         child: const Text('Volver al espacio anterior')),

@@ -376,7 +376,7 @@ async function verifyPersistedCiphertext(page) {
       await verify.getByText(first + ' ' + syntheticLastName, {exact: false}).first().waitFor({timeout: 15000});
     }
     console.log('Offline sign-out cancelled, confirmed, locked, and reopened with all three patients');
-    checkRecovery(4);
+    checkRecovery(6);
     await recoveryContext.close();
     assert.equal(external.length, 0, 'Unexpected external request during full offline workflow: ' + external.join(', '));
   } catch (error) {
