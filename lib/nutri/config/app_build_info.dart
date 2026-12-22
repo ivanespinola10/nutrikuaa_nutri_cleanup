@@ -16,7 +16,8 @@ class NutriBuildInfo {
       !const bool.fromEnvironment('NUTRI_ALLOW_LIVE_DODO') &&
       const String.fromEnvironment('NUTRI_LICENSE_SERVICE_URL') == '' &&
       const String.fromEnvironment('NUTRI_DODO_CHECKOUT_URL') == '' &&
-      Uri.base.origin == 'http://127.0.0.1:18764';
+      (Uri.base.origin == 'http://127.0.0.1:18764' ||
+          Uri.base.origin == 'https://nutrikuaa-nutri-ipad-qa-ivm.espinolaivan10.chatgpt.site');
 
   static const displayLabel = isProduction ? version : '$stage · $version';
 }
