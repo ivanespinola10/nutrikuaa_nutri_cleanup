@@ -50,10 +50,7 @@ class RecipeNutritionService {
         ? 1.0
         : details.recipe.servings;
 
-    final perServing = NutritionTotals({
-      for (final entry in total.values.entries)
-        entry.key: entry.value / servings,
-    });
+    final perServing = total.scaled(1 / servings);
 
     return RecipeNutritionSummary(
       total: total,

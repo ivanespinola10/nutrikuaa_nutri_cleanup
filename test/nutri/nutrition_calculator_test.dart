@@ -49,4 +49,81 @@ void main() {
 
     expect(totals.value(NutrientCodes.carbohydrate), 30);
   });
+
+  test('distinguishes confirmed zero, unknown and empty totals', () {
+    final food = Food(
+      name: 'Synthetic water',
+      sourceType: FoodSourceType.professionalCustom,
+      nutrients: const [
+        NutrientValue(
+          code: NutrientCodes.energyKcal,
+          valuePer100g: 0,
+          unit: NutrientUnit.kilocalorie,
+        ),
+      ],
+    );
+    final totals = NutritionCalculator.forFood(food, 100);
+    expect(totals.completeValue(NutrientCodes.energyKcal), 0);
+    expect(totals.coverage(NutrientCodes.energyKcal), NutrientCoverage.complete);
+    expect(totals.coverage(NutrientCodes.calcium), NutrientCoverage.unknown);
+    expect(totals.knownSubtotal(NutrientCodes.calcium), isNull);
+    expect(const NutritionTotals({}).coverage(NutrientCodes.calcium),
+        NutrientCoverage.empty);
+  });
+
+  test('partial known totals survive addition and recipe scaling', () {
+    final a = Food(
+      name: 'A',
+      sourceType: FoodSourceType.professionalCustom,
+      nutrients: const [
+        NutrientValue(code: NutrientCodes.calcium, valuePer100g: 150,
+            unit: NutrientUnit.milligram),
+        NutrientValue(code: NutrientCodes.protein, valuePer100g: 10,
+            unit: NutrientUnit.gram),
+      ],
+    );
+    final b = Food(
+      name: 'B',
+      sourceType: FoodSourceType.professionalCustom,
+      nutrients: const [
+        NutrientValue(code: NutrientCodes.protein, valuePer100g: 5,
+            unit: NutrientUnit.gram),
+      ],
+    );
+    final c = NutritionCalculator.forPortions([
+      FoodAmount(food: a, grams: 100),
+      FoodAmount(food: b, grams: 100),
+    ]);
+    expect(c.knownSubtotal(NutrientCodes.calcium), 150);
+    expect(c.completeValue(NutrientCodes.calcium), isNull);
+    expect(c.coverage(NutrientCodes.calcium), NutrientCoverage.partial);
+    expect(c.completeValue(NutrientCodes.protein), 15);
+    final portion = c.scaled(0.5);
+    expect(portion.knownSubtotal(NutrientCodes.calcium), 75);
+    expect(portion.coverage(NutrientCodes.calcium), NutrientCoverage.partial);
+    expect((portion + NutritionCalculator.forFood(a, 100))
+        .knownCount(NutrientCodes.calcium), 2);
+    expect((portion + NutritionCalculator.forFood(a, 100))
+        .coverage(NutrientCodes.calcium), NutrientCoverage.partial);
+  });
+
+  test('invalid nutrients and incompatible units stay unknown', () {
+    final food = Food(
+      name: 'Invalid synthetic values',
+      sourceType: FoodSourceType.professionalCustom,
+      nutrients: const [
+        NutrientValue(code: NutrientCodes.calcium, valuePer100g: 1,
+            unit: NutrientUnit.gram),
+        NutrientValue(code: NutrientCodes.protein, valuePer100g: -1,
+            unit: NutrientUnit.gram),
+        NutrientValue(code: NutrientCodes.fat, valuePer100g: double.nan,
+            unit: NutrientUnit.gram),
+      ],
+    );
+    final totals = NutritionCalculator.forFood(food, 100);
+    expect(totals.contributionCount, 1);
+    expect(totals.values, isEmpty);
+    expect(totals.coverage(NutrientCodes.calcium), NutrientCoverage.unknown);
+    expect(NutritionCalculator.forFood(food, 0).contributionCount, 0);
+  });
 }

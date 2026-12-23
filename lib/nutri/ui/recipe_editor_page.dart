@@ -268,10 +268,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
     final servings = _number(_servings);
     if (servings <= 0) return const NutritionTotals({});
 
-    return NutritionTotals({
-      for (final entry in _totalNutrition.values.entries)
-        entry.key: entry.value / servings,
-    });
+    return _totalNutrition.scaled(1 / servings);
   }
 
   double get _ingredientWeight =>

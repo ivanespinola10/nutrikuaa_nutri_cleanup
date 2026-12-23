@@ -101,9 +101,6 @@ class PlanNutritionService {
     }
 
     final factor = selectedServings / details.recipe.servings;
-    return NutritionTotals({
-      for (final entry in totalRecipe.values.entries)
-        entry.key: entry.value * factor,
-    });
+    return totalRecipe.scaled(factor);
   }
 }
