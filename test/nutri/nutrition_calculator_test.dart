@@ -126,4 +126,22 @@ void main() {
     expect(totals.coverage(NutrientCodes.calcium), NutrientCoverage.unknown);
     expect(NutritionCalculator.forFood(food, 0).contributionCount, 0);
   });
+
+  test('display distinguishes empty, unknown, partial and confirmed zero', () {
+    const empty = NutritionTotals({});
+    const unknown = NutritionTotals({}, contributionCount: 1);
+    const confirmedZero = NutritionTotals({NutrientCodes.fat: 0});
+    const partial = NutritionTotals(
+      {NutrientCodes.fat: 4.5},
+      contributionCount: 2,
+      knownCounts: {NutrientCodes.fat: 1},
+    );
+    expect(empty.displayAmount(NutrientCodes.fat, 'g'), '-');
+    expect(unknown.displayAmount(NutrientCodes.fat, 'g'), 'N/D');
+    expect(confirmedZero.displayAmount(NutrientCodes.fat, 'g'), '0.0 g');
+    expect(partial.displayAmount(NutrientCodes.fat, 'g'), '4.5 g (parcial)');
+    expect(partial.displayAmount(NutrientCodes.fat, 'g',
+        partialLabel: 'partial'), '4.5 g (partial)');
+    expect(partial.completeValue(NutrientCodes.fat), isNull);
+  });
 }
