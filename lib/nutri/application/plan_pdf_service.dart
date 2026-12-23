@@ -612,14 +612,18 @@ class PlanPdfService {
                   ),
                 ),
                 if (includeNutritionSummary)
-                  pw.Text(
-                    '${_number(totals.value(NutrientCodes.energyKcal))} kcal'
-                    ' | P ${_number(totals.value(NutrientCodes.protein))} g'
-                    ' | C ${_number(totals.value(NutrientCodes.carbohydrate))} g'
-                    ' | G ${_number(totals.value(NutrientCodes.fat))} g',
-                    style: const pw.TextStyle(
-                      fontSize: 7.5,
-                      color: PdfColors.grey700,
+                  pw.Expanded(
+                    flex: 3,
+                    child: pw.Text(
+                      '${totals.displayAmount(NutrientCodes.energyKcal, 'kcal', partialLabel: labels.partial)}'
+                      ' | P ${totals.displayAmount(NutrientCodes.protein, 'g', partialLabel: labels.partial)}'
+                      ' | C ${totals.displayAmount(NutrientCodes.carbohydrate, 'g', partialLabel: labels.partial)}'
+                      ' | G ${totals.displayAmount(NutrientCodes.fat, 'g', partialLabel: labels.partial)}',
+                      textAlign: pw.TextAlign.right,
+                      style: const pw.TextStyle(
+                        fontSize: 7.5,
+                        color: PdfColors.grey700,
+                      ),
                     ),
                   ),
               ],
@@ -920,6 +924,8 @@ class _PdfLabels {
     en: 'Days awaiting planning',
     pt: 'Dias pendentes de planejamento',
   );
+
+  String get partial => _t(es: 'parcial', en: 'partial', pt: 'parcial');
 
   String get servings =>
       _t(es: 'porción(es)', en: 'serving(s)', pt: 'porção(ões)');

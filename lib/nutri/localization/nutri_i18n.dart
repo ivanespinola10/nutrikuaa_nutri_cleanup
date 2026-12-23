@@ -28,6 +28,11 @@ class NutriI18n {
   static String meal(String canonical) => t(canonical);
 
   static const Map<String, Map<String, String>> _translations = {
+    'parcial': {'en': 'partial', 'pt': 'parcial'},
+    'Composición incompleta en {count} día(s). Los subtotales parciales no confirman el cumplimiento de objetivos.': {
+      'en': 'Incomplete composition on {count} day(s). Partial subtotals do not confirm target achievement.',
+      'pt': 'Composição incompleta em {count} dia(s). Subtotais parciais não confirmam o cumprimento das metas.',
+    },
     'Todavía no hay pacientes. Crea el primero para empezar a planificar.': {
       'en': 'There are no patients yet. Create one to start planning.',
       'pt': 'Ainda não há pacientes. Crie um para começar a planejar.',

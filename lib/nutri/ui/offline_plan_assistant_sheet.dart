@@ -476,10 +476,10 @@ class _OfflinePlanAssistantSheetState extends State<OfflinePlanAssistantSheet> {
 
   Widget _draftPreview(OfflinePlanDraft draft) {
     final totals = draft.totals;
-    final kcal = totals.value(NutrientCodes.energyKcal);
-    final protein = totals.value(NutrientCodes.protein);
-    final carbs = totals.value(NutrientCodes.carbohydrate);
-    final fat = totals.value(NutrientCodes.fat);
+    final kcal = totals.displayAmount(NutrientCodes.energyKcal, 'kcal', decimals: 0, partialLabel: NutriI18n.t('parcial'));
+    final protein = totals.displayAmount(NutrientCodes.protein, 'g', partialLabel: NutriI18n.t('parcial'));
+    final carbs = totals.displayAmount(NutrientCodes.carbohydrate, 'g', partialLabel: NutriI18n.t('parcial'));
+    final fat = totals.displayAmount(NutrientCodes.fat, 'g', partialLabel: NutriI18n.t('parcial'));
 
     return Card(
       child: Padding(
@@ -498,10 +498,10 @@ class _OfflinePlanAssistantSheetState extends State<OfflinePlanAssistantSheet> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                Chip(label: Text('${kcal.toStringAsFixed(0)} kcal estimadas')),
-                Chip(label: Text('P ${protein.toStringAsFixed(1)} g')),
-                Chip(label: Text('C ${carbs.toStringAsFixed(1)} g')),
-                Chip(label: Text('G ${fat.toStringAsFixed(1)} g')),
+                Chip(label: Text(kcal)),
+                Chip(label: Text('P $protein')),
+                Chip(label: Text('C $carbs')),
+                Chip(label: Text('G $fat')),
               ],
             ),
             const SizedBox(height: 8),

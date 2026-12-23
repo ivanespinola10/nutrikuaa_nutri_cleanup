@@ -10,6 +10,7 @@ import '../application/meal_plan_service.dart';
 import '../application/offline_plan_assistant_service.dart';
 import '../application/patient_document_text.dart';
 import '../application/plan_nutrition_service.dart';
+import '../application/nutrition_calculator.dart';
 import '../application/portion_converter.dart';
 import '../application/recipe_service.dart';
 import '../application/shopping_list_service.dart';
@@ -1073,8 +1074,8 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
               child: Row(
                 children: List.generate(7, (index) {
                   final totals = summary?.totalsForDay(index);
-                  final kcal = totals?.value(NutrientCodes.energyKcal) ?? 0;
-                  final protein = totals?.value(NutrientCodes.protein) ?? 0;
+                  final kcal = totals?.displayAmount(NutrientCodes.energyKcal, 'kcal', decimals: 0, partialLabel: NutriI18n.t('parcial')) ?? 'N/D';
+                  final protein = totals?.displayAmount(NutrientCodes.protein, 'g', partialLabel: NutriI18n.t('parcial')) ?? 'N/D';
                   final selected = index == _selectedDay;
                   final hasContent = plannedDays.contains(index);
 
@@ -1105,8 +1106,8 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
                             ),
                             const SizedBox(height: 6),
                             if (hasContent) ...[
-                              Text('${kcal.toStringAsFixed(0)} kcal'),
-                              Text('P ${protein.toStringAsFixed(1)} g'),
+                              Text(kcal),
+                              Text('P $protein'),
                             ] else
                               Text(NutriI18n.t('Pendiente')),
                           ],
@@ -1125,8 +1126,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
 
   Widget _daySelector() {
     final totals = _summary?.totalsForDay(_selectedDay);
-    final kcal = totals?.value(NutrientCodes.energyKcal) ?? 0;
-    final protein = totals?.value(NutrientCodes.protein) ?? 0;
+    // The card displays known subtotals but compares only complete values.
     final kcalTarget = _target(NutrientCodes.energyKcal);
     final proteinTarget = _target(NutrientCodes.protein);
 
@@ -1162,17 +1162,19 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
               spacing: 12,
               runSpacing: 8,
               children: [
-                _miniMetric('Energía', kcal, 'kcal', kcalTarget),
-                _miniMetric('Proteína', protein, 'g', proteinTarget),
+                _miniMetric('Energía', totals, NutrientCodes.energyKcal, 'kcal', kcalTarget),
+                _miniMetric('Proteína', totals, NutrientCodes.protein, 'g', proteinTarget),
                 _miniMetric(
                   'Carbohidratos',
-                  totals?.value(NutrientCodes.carbohydrate) ?? 0,
+                  totals,
+                  NutrientCodes.carbohydrate,
                   'g',
                   0,
                 ),
                 _miniMetric(
                   'Grasas',
-                  totals?.value(NutrientCodes.fat) ?? 0,
+                  totals,
+                  NutrientCodes.fat,
                   'g',
                   0,
                 ),
@@ -1654,8 +1656,10 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
     return '$value% de meta';
   }
 
-  Widget _miniMetric(String label, double value, String unit, double target) {
-    final percent = target <= 0 ? null : value / target * 100;
+  Widget _miniMetric(String label, NutritionTotals? totals, String code, String unit, double target) {
+    final value = totals?.completeValue(code);
+    final percent = target <= 0 || value == null ? null : value / target * 100;
+    final amount = totals?.displayAmount(code, unit, partialLabel: NutriI18n.t('parcial')) ?? 'N/D';
 
     return Container(
       width: 205,
@@ -1669,7 +1673,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
         children: [
           Text(label),
           Text(
-            '${value.toStringAsFixed(1)} $unit',
+            amount,
             style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
           ),
           if (percent != null) ...[

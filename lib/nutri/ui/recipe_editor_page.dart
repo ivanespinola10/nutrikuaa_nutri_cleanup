@@ -834,27 +834,23 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
               children: [
                 _nutritionMetric(
                   'Energía',
-                  total.value(NutrientCodes.energyKcal),
-                  perServing.value(NutrientCodes.energyKcal),
-                  'kcal',
+                  total.displayAmount(NutrientCodes.energyKcal, 'kcal', partialLabel: NutriI18n.t('parcial')),
+                  perServing.displayAmount(NutrientCodes.energyKcal, 'kcal', partialLabel: NutriI18n.t('parcial')),
                 ),
                 _nutritionMetric(
                   'Proteína',
-                  total.value(NutrientCodes.protein),
-                  perServing.value(NutrientCodes.protein),
-                  'g',
+                  total.displayAmount(NutrientCodes.protein, 'g', partialLabel: NutriI18n.t('parcial')),
+                  perServing.displayAmount(NutrientCodes.protein, 'g', partialLabel: NutriI18n.t('parcial')),
                 ),
                 _nutritionMetric(
                   'Carbohidratos',
-                  total.value(NutrientCodes.carbohydrate),
-                  perServing.value(NutrientCodes.carbohydrate),
-                  'g',
+                  total.displayAmount(NutrientCodes.carbohydrate, 'g', partialLabel: NutriI18n.t('parcial')),
+                  perServing.displayAmount(NutrientCodes.carbohydrate, 'g', partialLabel: NutriI18n.t('parcial')),
                 ),
                 _nutritionMetric(
                   'Grasas',
-                  total.value(NutrientCodes.fat),
-                  perServing.value(NutrientCodes.fat),
-                  'g',
+                  total.displayAmount(NutrientCodes.fat, 'g', partialLabel: NutriI18n.t('parcial')),
+                  perServing.displayAmount(NutrientCodes.fat, 'g', partialLabel: NutriI18n.t('parcial')),
                 ),
               ],
             ),
@@ -900,25 +896,18 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
     return 'Por receta completa y por 1 de $value porción(es).';
   }
 
-  String _perServingText(double value, String unit) {
-    final amount = value.toStringAsFixed(1);
-    if (NutriI18n.languageCode == 'en') return '$amount $unit / serving';
-    if (NutriI18n.languageCode == 'pt') return '$amount $unit / porção';
-    return '$amount $unit / porción';
+  String _perServingText(String amount) {
+    if (NutriI18n.languageCode == 'en') return '$amount / serving';
+    if (NutriI18n.languageCode == 'pt') return '$amount / porção';
+    return '$amount / porción';
   }
 
-  String _totalText(double value, String unit) {
-    final amount = value.toStringAsFixed(1);
-    if (NutriI18n.languageCode == 'en') return '$amount $unit total';
-    if (NutriI18n.languageCode == 'pt') return '$amount $unit total';
-    return '$amount $unit total';
-  }
+  String _totalText(String amount) => '$amount total';
 
   Widget _nutritionMetric(
     String label,
-    double total,
-    double perServing,
-    String unit,
+    String total,
+    String perServing,
   ) {
     return Container(
       width: 210,
@@ -933,11 +922,11 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
           Text(NutriI18n.t(label)),
           const SizedBox(height: 4),
           Text(
-            _perServingText(perServing, unit),
+            _perServingText(perServing),
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           Text(
-            _totalText(total, unit),
+            _totalText(total),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

@@ -42,6 +42,24 @@ class NutritionTotals {
   double? completeValue(String code) =>
       coverage(code) == NutrientCoverage.complete ? values[code] : null;
 
+  /// Display only measured totals or explicitly identified known subtotals.
+  String displayAmount(
+    String code,
+    String unit, {
+    int decimals = 1,
+    String partialLabel = 'parcial',
+    String unknownLabel = 'N/D',
+  }) {
+    final subtotal = knownSubtotal(code);
+    final state = coverage(code);
+    if (state == NutrientCoverage.empty) return '-';
+    if (subtotal == null || !subtotal.isFinite) return unknownLabel;
+    final amount = '${subtotal.toStringAsFixed(decimals)} $unit';
+    return state == NutrientCoverage.complete
+        ? amount
+        : '$amount ($partialLabel)';
+  }
+
   /// Legacy numeric accessor for existing optimization/visualization code.
   /// Never use it alone to certify completeness or display a measured zero.
   double value(String nutrientCode) => values[nutrientCode] ?? 0;
