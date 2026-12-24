@@ -95,14 +95,15 @@ class _FoodImportButtonState extends State<FoodImportButton> {
                       decoration: const InputDecoration(
                         labelText: 'Nombre de la fuente / base',
                         helperText:
-                            'Se conserva como procedencia de cada alimento.',
+                            'Se añade sin borrar la procedencia declarada por alimento.',
                       ),
                     ),
                     const SizedBox(height: 12),
                     const Text('Composición por 100 g: kcal, macros en g, '
                         'sodio/calcio/hierro/potasio/vitamina C en mg, '
                         'vitaminas A y D en µg. No se convierten unidades '
-                        'ni valores aproximados. Los opcionales inválidos quedan N/D.'),
+                        'ni valores aproximados. Los opcionales inválidos quedan N/D. '
+                        'Los alérgenos son declaraciones del archivo, no una verificación de ausencia.'),
                     const SizedBox(height: 12),
                     Wrap(
                       spacing: 8,
@@ -133,7 +134,7 @@ class _FoodImportButtonState extends State<FoodImportButton> {
                         'Revisión automática',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      for (final warning in preview.warnings.take(6))
+                      for (final warning in preview.warnings)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text('• $warning'),

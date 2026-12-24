@@ -12,21 +12,40 @@ class FoodImportPreview {
   final int rowsRead;
   final int rejectedRows;
   final List<String> warnings;
+  final String? baseSourceName;
 
   const FoodImportPreview({
     required this.foods,
     required this.rowsRead,
     required this.rejectedRows,
     required this.warnings,
+    this.baseSourceName,
   });
 
   FoodImportPreview withSourceName(String sourceName) => FoodImportPreview(
     foods: foods
-        .map((food) => food.copyWith(sourceName: sourceName.trim()))
+        .map((food) {
+          final previous = food.sourceName?.trim();
+          final base = baseSourceName;
+          final replacement = sourceName.trim();
+          if (previous == null || previous.isEmpty || previous == base) {
+            return food.copyWith(sourceName: replacement);
+          }
+          if (base != null && previous.startsWith('$base · ')) {
+            return food.copyWith(
+              sourceName: replacement + previous.substring(base.length),
+            );
+          }
+          if (previous == replacement || previous.startsWith('$replacement · ')) {
+            return food;
+          }
+          return food.copyWith(sourceName: '$replacement · $previous');
+        })
         .toList(growable: false),
     rowsRead: rowsRead,
     rejectedRows: rejectedRows,
     warnings: warnings,
+    baseSourceName: sourceName.trim(),
   );
 }
 
@@ -110,7 +129,7 @@ class FoodImportService {
     'calcium': ['calcio', 'calcium', 'calcio mg', 'calcium mg'],
     'iron': ['hierro', 'iron', 'hierro mg', 'iron mg'],
     'potassium': ['potasio', 'potassium', 'potasio mg', 'potassium mg'],
-    'vitamin_a': ['vitamina a', 'vitamin a', 'retinol'],
+    'vitamin_a': ['vitamina a', 'vitamin a'],
     'vitamin_c': ['vitamina c', 'vitamin c'],
     'vitamin_d': ['vitamina d', 'vitamin d'],
     'serving': [
@@ -152,7 +171,19 @@ class FoodImportService {
     final normalizedHeaders = rows[headerIndex]
         .map(_normalize)
         .toList(growable: false);
-    final columns = _resolveColumns(normalizedHeaders);
+    // The legacy Latin American export has two numeric IDs (ID and
+    // Alimento), while Nombre is the actual food name.
+    final legacyLatam = _isLegacyLatam(normalizedHeaders);
+    if (legacyLatam && lower.endsWith('.xlsx')) {
+      throw const FormatException(
+        'Para esta base latinoamericana usa el CSV original. Excel puede '
+        'convertir los decimales en fechas; no se recuperan valores alterados.',
+      );
+    }
+    final columns = _resolveColumns(
+      normalizedHeaders,
+      legacyLatam: legacyLatam,
+    );
     final missing = _required
         .where((key) => !columns.containsKey(key))
         .toList();
@@ -165,7 +196,13 @@ class FoodImportService {
     }
 
     final foods = <Food>[];
-    final warnings = <String>[];
+    final warnings = <String>[
+      if (normalizedHeaders.contains('retinol'))
+        'Retinol no se importa como vitamina A total: no son equivalentes.',
+      if (legacyLatam)
+        'Se conservan los campos compatibles por 100 g y la procedencia '
+        'declarada. Zinc, ácidos grasos y colesterol no se importan en este formato.',
+    ];
     final seen = <String>{};
     var rejected = 0;
     final defaultSource = sourceName?.trim().isNotEmpty == true
@@ -177,6 +214,30 @@ class FoodImportService {
       if (row.every((cell) => cell.trim().isEmpty)) continue;
 
       final name = _value(row, columns['name']).trim();
+      if (legacyLatam) {
+        final id = _value(row, columns['id']);
+        final oldFoodId = _value(row, normalizedHeaders.indexOf('alimento'));
+        final status = _value(row, normalizedHeaders.indexOf('estado'));
+        final flags = _value(row, normalizedHeaders.indexOf('flags'));
+        final active = _normalize(
+          _value(row, normalizedHeaders.indexOf('activo')),
+        );
+        final isActive = const {'verdadero', 'true', '1'}.contains(active);
+        if (!RegExp(r'^[0-9]+$').hasMatch(id) ||
+            id != oldFoodId ||
+            status.toUpperCase() != 'OK' ||
+            flags.isNotEmpty ||
+            !isActive) {
+          rejected++;
+          if (warnings.length < 10) {
+            warnings.add(
+              'Fila ${rowIndex + 1}: "$name" omitida por ID inconsistente, '
+              'estado, marca de revisión o inactividad.',
+            );
+          }
+          continue;
+        }
+      }
       final energy = _number(_value(row, columns['energy']), NutrientUnit.kilocalorie);
       final protein = _number(_value(row, columns['protein']), NutrientUnit.gram);
       final carbs = _number(_value(row, columns['carbs']), NutrientUnit.gram);
@@ -311,23 +372,40 @@ class FoodImportService {
       }
       final rowSource = _nullable(_value(row, columns['source']));
       final rowCountry = _nullable(_value(row, columns['country']));
+      final originalAllergens = _value(row, columns['allergens']);
+      final originalGroup = _value(row, normalizedHeaders.indexOf('grupo txt'));
+      final notes = [
+        if (_value(row, columns['notes']).isNotEmpty)
+          _value(row, columns['notes']),
+        if (legacyLatam) ...[
+          if (rowCountry != null) 'Origen declarado: $rowCountry',
+          if (rowSource != null) 'Código de procedencia: $rowSource',
+          if (originalGroup.isNotEmpty) 'Grupo original: $originalGroup',
+          if (originalAllergens.isNotEmpty)
+            'Alérgenos declarados en archivo: $originalAllergens',
+        ],
+      ].join(' · ');
 
       foods.add(
         Food(
           name: name,
           brand: brand,
-          countryCode: (rowCountry ?? countryCode)?.trim().toUpperCase(),
+          countryCode: legacyLatam
+              ? null
+              : (rowCountry ?? countryCode)?.trim().toUpperCase(),
           sourceType: FoodSourceType.imported,
-          sourceName: rowSource ?? defaultSource,
+          sourceName: legacyLatam
+              ? [defaultSource, if (rowCountry != null) rowCountry].join(' · ')
+              : rowSource ?? defaultSource,
           sourceFoodId: _nullable(_value(row, columns['id'])),
           sourceRelease:
               'Importación local ${DateTime.now().toIso8601String().substring(0, 10)}',
           servingQuantity: serving,
           servingUnit: serving == null ? null : 'g',
           householdMeasure: _nullable(_value(row, columns['measure'])),
-          notes: _nullable(_value(row, columns['notes'])),
+          notes: _nullable(notes),
           nutrients: nutrients,
-          allergens: _allergens(_value(row, columns['allergens'])),
+          allergens: _allergens(originalAllergens),
         ),
       );
     }
@@ -342,6 +420,7 @@ class FoodImportService {
       rowsRead: rows.length - headerIndex - 1,
       rejectedRows: rejected,
       warnings: warnings,
+      baseSourceName: defaultSource,
     );
   }
 
@@ -433,10 +512,26 @@ class FoodImportService {
     return bestIndex;
   }
 
-  Map<String, int> _resolveColumns(List<String> headers) {
+  bool _isLegacyLatam(List<String> headers) {
+    const signature = {
+      'id', 'alimento', 'nombre', 'grupo', 'grupo txt', 'pais',
+      'procedencia', 'tipo', 'calorias', 'proteinas', 'hidratos', 'lipidos',
+      'activo', 'estado', 'flags',
+    };
+    // Only disambiguate a known schema, not a generic ambiguous import.
+    return signature.every((header) => headers.where((h) => h == header).length == 1);
+  }
+
+  Map<String, int> _resolveColumns(
+    List<String> headers, {
+    required bool legacyLatam,
+  }) {
     final result = <String, int>{};
     for (final entry in _aliases.entries) {
       for (var index = 0; index < headers.length; index++) {
+        if (legacyLatam && entry.key == 'name' && headers[index] == 'alimento') {
+          continue;
+        }
         if (_matchesHeader(entry.key, headers[index])) {
           if (result.containsKey(entry.key)) {
             throw FormatException('Columnas duplicadas para ${_label(entry.key)}.');
@@ -550,7 +645,8 @@ class FoodImportService {
       else if (item.contains('almendra') ||
           item.contains('nuez') ||
           item.contains('avellana') ||
-          item.contains('tree nut'))
+          item.contains('tree nut') ||
+          item == 'frutos secos')
         result.add('tree_nuts');
       else if (item.contains('soja') || item.contains('soy'))
         result.add('soy');
