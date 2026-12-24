@@ -932,7 +932,21 @@ void main() {
       dayIndex: 0,
       name: 'Desayuno',
     );
-    await plans.addRecipe(mealId: breakfast, recipeId: recipeId, servings: 1);
+    final chosen = summary.perServing.scaled(2.5);
+    expect(chosen.completeValue(NutrientCodes.energyKcal), closeTo(525, 0.001));
+    await expectLater(
+      plans.addRecipe(mealId: breakfast, recipeId: recipeId, servings: double.nan),
+      throwsArgumentError,
+    );
+    await expectLater(
+      plans.addFood(mealId: breakfast, foodId: eggId, quantityGrams: double.infinity),
+      throwsArgumentError,
+    );
+    final addedId = await plans.addRecipe(mealId: breakfast, recipeId: recipeId, servings: 1);
+    await expectLater(
+      plans.updateRecipeServings(mealItemId: addedId, servings: double.infinity),
+      throwsArgumentError,
+    );
 
     final planSummary = await PlanNutritionService().calculate(planId);
     expect(

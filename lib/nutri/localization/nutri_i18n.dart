@@ -28,6 +28,18 @@ class NutriI18n {
   static String meal(String canonical) => t(canonical);
 
   static const Map<String, Map<String, String>> _translations = {
+    'Mostrar más recetas': {
+      'en': 'Show more recipes',
+      'pt': 'Mostrar mais receitas',
+    },
+    'No se pudo calcular esta receta. Revisa sus ingredientes.': {
+      'en': 'Unable to calculate this recipe. Review its ingredients.',
+      'pt': 'Não foi possível calcular esta receita. Revise os ingredientes.',
+    },
+    'Aporte estimado de las porciones elegidas': {
+      'en': 'Estimated nutrition for selected servings',
+      'pt': 'Contribuição estimada das porções escolhidas',
+    },
     'No hay recetas que coincidan.': {
       'en': 'No matching recipes.',
       'pt': 'Nenhuma receita correspondente.',
