@@ -49,6 +49,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
   final _yieldGrams = TextEditingController();
   final _notes = TextEditingController();
   final _foodQuery = TextEditingController();
+  final _recipeQuery = TextEditingController();
   final _ingredientGrams = TextEditingController(text: '100');
 
   List<Recipe> _recipeList = const [];
@@ -61,6 +62,19 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
   int? _editingRecipeId;
   bool _loading = true;
   bool _busy = false;
+  bool _loadingRecipe = false;
+  bool _recipeReferenced = false;
+
+  bool get _blocked => _busy || _loadingRecipe;
+  bool get _readOnly => _blocked || _recipeReferenced;
+
+  List<Recipe> get _visibleRecipes {
+    final query = _recipeQuery.text.trim().toLowerCase();
+    return _recipeList.where((recipe) {
+      return recipe.name.toLowerCase().contains(query) ||
+          (recipe.description ?? '').toLowerCase().contains(query);
+    }).toList();
+  }
   String? _error;
   late FoodCatalogMode _localFoodCatalogMode;
 
@@ -105,6 +119,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
       _yieldGrams,
       _notes,
       _foodQuery,
+      _recipeQuery,
       _ingredientGrams,
     ]) {
       controller.dispose();
@@ -113,15 +128,17 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
   }
 
   double _number(TextEditingController controller) {
-    return double.tryParse(controller.text.trim().replaceAll(',', '.')) ?? 0;
+    final parsed = double.tryParse(controller.text.trim().replaceAll(',', '.'));
+    return parsed != null && parsed.isFinite ? parsed : 0;
   }
 
   Future<void> _refreshRecipes({int? selectId}) async {
     try {
-      final recipes = await _recipes.search('');
+      final recipes = await _recipes.search('', limit: null);
       if (!mounted) return;
       setState(() {
         _recipeList = recipes;
+        if (selectId != null) _recipeQuery.clear();
         _loading = false;
       });
       if (selectId != null) await _loadRecipe(selectId);
@@ -138,6 +155,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
   void _newRecipe() {
     setState(() {
       _editingRecipeId = null;
+      _recipeReferenced = false;
       _name.clear();
       _description.clear();
       _servings.text = '1';
@@ -152,30 +170,42 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
   }
 
   Future<void> _loadRecipe(int recipeId) async {
-    final details = await _recipes.getById(recipeId);
-    if (details == null) return;
+    if (_loadingRecipe) return;
+    setState(() => _loadingRecipe = true);
+    try {
+      final details = await _recipes.getById(recipeId);
+      if (details == null) {
+        throw StateError(NutriI18n.t('La receta ya no existe.'));
+      }
 
-    final draft = <_DraftIngredient>[];
-    for (final item in details.items) {
-      final food = await _recipes.database.getFood(item.foodId);
-      if (food != null) {
+      final draft = <_DraftIngredient>[];
+      for (final item in details.items) {
+        final food = await _recipes.database.getFood(item.foodId);
+        if (food == null) {
+          throw StateError(NutriI18n.t('Falta un ingrediente de esta receta.'));
+        }
         draft.add(_DraftIngredient(food: food, grams: item.quantityGrams));
       }
-    }
 
-    if (!mounted) return;
-    setState(() {
-      _editingRecipeId = recipeId;
-      _name.text = details.recipe.name;
-      _description.text = details.recipe.description ?? '';
-      _servings.text = details.recipe.servings.toString();
-      _yieldGrams.text = details.recipe.yieldGrams?.toString() ?? '';
-      _notes.text = details.recipe.notes ?? '';
-      _ingredients
-        ..clear()
-        ..addAll(draft);
-      _error = null;
-    });
+      if (!mounted) return;
+      setState(() {
+        _editingRecipeId = recipeId;
+        _recipeReferenced = details.usedInPlan;
+        _name.text = details.recipe.name;
+        _description.text = details.recipe.description ?? '';
+        _servings.text = details.recipe.servings.toString();
+        _yieldGrams.text = details.recipe.yieldGrams?.toString() ?? '';
+        _notes.text = details.recipe.notes ?? '';
+        _ingredients
+          ..clear()
+          ..addAll(draft);
+        _error = null;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loadingRecipe = false);
+    }
   }
 
   Future<void> _searchFoods() async {
@@ -190,6 +220,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
   }
 
   Future<void> _addIngredient(Food selectedFood) async {
+    if (_readOnly) return;
     final grams = _number(_ingredientGrams);
     if (grams <= 0) {
       _message(NutriI18n.t('La cantidad debe ser mayor que cero.'));
@@ -217,8 +248,9 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
   }
 
   Future<void> _editIngredient(_DraftIngredient ingredient) async {
+    if (_readOnly) return;
     final controller = TextEditingController(
-      text: ingredient.grams.toStringAsFixed(0),
+      text: ingredient.grams.toString(),
     );
 
     final value = await showDialog<double>(
@@ -250,7 +282,9 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
     );
 
     controller.dispose();
-    if (value == null || value <= 0) return;
+    if (!mounted || _readOnly || value == null || !value.isFinite || value <= 0) {
+      return;
+    }
     setState(() => ingredient.grams = value);
   }
 
@@ -275,6 +309,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
       _ingredients.fold(0, (sum, item) => sum + item.grams);
 
   Future<void> _saveRecipe() async {
+    if (_readOnly) return;
     final name = _name.text.trim();
     final servings = _number(_servings);
     if (name.isEmpty) {
@@ -291,6 +326,10 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
     }
 
     final yieldWeight = _number(_yieldGrams);
+    if (_yieldGrams.text.trim().isNotEmpty && yieldWeight <= 0) {
+      _message(NutriI18n.t('El rendimiento debe ser mayor que cero.'));
+      return;
+    }
     final inputs = List.generate(
       _ingredients.length,
       (index) => RecipeIngredientInput(
@@ -364,6 +403,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
   }
 
   Future<void> _deleteRecipe() async {
+    if (_readOnly) return;
     final id = _editingRecipeId;
     if (id == null) return;
 
@@ -389,7 +429,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (!mounted || confirmed != true) return;
 
     await _execute(() async {
       await _recipes.delete(id);
@@ -459,7 +499,17 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
     );
   }
 
+  Widget _recipeSearchField() => TextField(
+    controller: _recipeQuery,
+    decoration: InputDecoration(
+      labelText: NutriI18n.t('Buscar receta'),
+      prefixIcon: const Icon(Icons.search),
+    ),
+    onChanged: (_) => setState(() {}),
+  );
+
   Widget _recipeSidebar() {
+    final visible = _visibleRecipes;
     return Column(
       children: [
         Padding(
@@ -467,25 +517,38 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
           child: SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: _busy ? null : _newRecipe,
+              onPressed: _blocked ? null : _newRecipe,
               icon: const Icon(Icons.add),
               label: Text(NutriI18n.t('Nueva receta')),
             ),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: _recipeSearchField(),
+        ),
         Expanded(
-          child: _recipeList.isEmpty
-              ? Center(child: Text(NutriI18n.t('Todavía no hay recetas.')))
+          child: visible.isEmpty
+              ? Center(child: Text(NutriI18n.t(_recipeList.isEmpty
+                  ? 'Todavía no hay recetas.' : 'No hay recetas que coincidan.')))
               : ListView.builder(
-                  itemCount: _recipeList.length,
+                  itemCount: visible.length,
                   itemBuilder: (context, index) {
-                    final recipe = _recipeList[index];
+                    final recipe = visible[index];
                     return ListTile(
                       selected: recipe.id == _editingRecipeId,
                       leading: const Icon(Icons.restaurant_menu),
                       title: Text(recipe.name),
-                      subtitle: Text(_servingsText(recipe.servings)),
-                      onTap: () => _loadRecipe(recipe.id!),
+                      subtitle: Text(
+                        [
+                          _servingsText(recipe.servings),
+                          if (recipe.description?.trim().isNotEmpty ?? false)
+                            recipe.description!,
+                        ].join('\n'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: _blocked ? null : () => _loadRecipe(recipe.id!),
                     );
                   },
                 ),
@@ -509,8 +572,10 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
               ],
               _headerCard(),
               const SizedBox(height: 14),
-              _ingredientSearchCard(),
-              const SizedBox(height: 14),
+              if (!_recipeReferenced) ...[
+                _ingredientSearchCard(),
+                const SizedBox(height: 14),
+              ],
               _ingredientListCard(),
               const SizedBox(height: 14),
               _nutritionCard(),
@@ -529,34 +594,54 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
   }
 
   Widget _mobileRecipeSelector() {
+    final visible = _visibleRecipes;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Row(
+        child: Column(
           children: [
-            Expanded(
-              child: DropdownButtonFormField<int>(
-                value: _editingRecipeId,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: NutriI18n.t('Receta')),
-                items: _recipeList
-                    .map(
-                      (recipe) => DropdownMenuItem(
-                        value: recipe.id,
-                        child: Text(recipe.name),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (id) {
-                  if (id != null) _loadRecipe(id);
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton(
-              tooltip: NutriI18n.t('Nueva receta'),
-              onPressed: _newRecipe,
-              icon: const Icon(Icons.add),
+            _recipeSearchField(),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<int>(
+                    key: ValueKey('${_editingRecipeId}:${_recipeQuery.text}'),
+                    initialValue: visible.any((recipe) => recipe.id == _editingRecipeId)
+                        ? _editingRecipeId
+                        : null,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: NutriI18n.t('Receta'),
+                      helperText: visible.isEmpty
+                          ? NutriI18n.t('No hay recetas que coincidan.')
+                          : null,
+                    ),
+                    items: visible
+                        .map(
+                          (recipe) => DropdownMenuItem(
+                            value: recipe.id,
+                            child: Text(
+                              recipe.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: _blocked
+                        ? null
+                        : (id) {
+                            if (id != null) _loadRecipe(id);
+                          },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: NutriI18n.t('Nueva receta'),
+                  onPressed: _blocked ? null : _newRecipe,
+                  icon: const Icon(Icons.add),
+                ),
+              ],
             ),
           ],
         ),
@@ -570,7 +655,16 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
+            if (_recipeReferenced) ...[
+              ListTile(
+                leading: const Icon(Icons.lock_outline),
+                title: Text(NutriI18n.t('Receta utilizada en un plan')),
+                subtitle: Text(NutriI18n.t('Duplica la receta para editarla sin alterar el plan original.')),
+              ),
+              const SizedBox(height: 8),
+            ],
             TextField(
+              enabled: !_readOnly,
               controller: _name,
               decoration: InputDecoration(
                 labelText: NutriI18n.t('Nombre de la receta'),
@@ -579,22 +673,25 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
             ),
             const SizedBox(height: 10),
             TextField(
+              enabled: !_readOnly,
               controller: _description,
               decoration: InputDecoration(
                 labelText: NutriI18n.t('Descripción (opcional)'),
               ),
             ),
             const SizedBox(height: 10),
-            FoodSourceSelector(
-              mode: _effectiveFoodCatalogMode,
-              onChanged: _changeFoodCatalogMode,
-              compact: true,
-            ),
+            if (!_recipeReferenced)
+              FoodSourceSelector(
+                mode: _effectiveFoodCatalogMode,
+                onChanged: _changeFoodCatalogMode,
+                compact: true,
+              ),
             const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
                   child: TextField(
+                    enabled: !_readOnly,
                     controller: _servings,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -608,7 +705,9 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
+                    enabled: !_readOnly,
                     controller: _yieldGrams,
+                    onChanged: (_) => setState(() {}),
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
@@ -624,6 +723,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
             ),
             const SizedBox(height: 10),
             TextField(
+              enabled: !_readOnly,
               controller: _notes,
               minLines: 2,
               maxLines: 4,
@@ -639,7 +739,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
               runSpacing: 8,
               children: [
                 FilledButton.icon(
-                  onPressed: _busy ? null : _saveRecipe,
+                  onPressed: _readOnly ? null : _saveRecipe,
                   icon: const Icon(Icons.save_outlined),
                   label: Text(
                     _editingRecipeId == null
@@ -649,13 +749,13 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
                 ),
                 if (_editingRecipeId != null)
                   OutlinedButton.icon(
-                    onPressed: _busy ? null : _duplicateRecipe,
+                    onPressed: _blocked ? null : _duplicateRecipe,
                     icon: const Icon(Icons.copy_outlined),
                     label: Text(NutriI18n.t('Duplicar')),
                   ),
                 if (_editingRecipeId != null)
                   OutlinedButton.icon(
-                    onPressed: _busy ? null : _deleteRecipe,
+                    onPressed: _readOnly ? null : _deleteRecipe,
                     icon: const Icon(Icons.delete_outline),
                     label: Text(NutriI18n.t('Eliminar')),
                   ),
@@ -683,6 +783,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
               children: [
                 Expanded(
                   child: TextField(
+                    enabled: !_readOnly,
                     controller: _foodQuery,
                     onSubmitted: (_) => _searchFoods(),
                     decoration: InputDecoration(
@@ -696,6 +797,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
                 SizedBox(
                   width: 125,
                   child: TextField(
+                    enabled: !_readOnly,
                     controller: _ingredientGrams,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -707,7 +809,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
                 ),
                 const SizedBox(width: 8),
                 FilledButton(
-                  onPressed: _busy ? null : _searchFoods,
+                  onPressed: _readOnly ? null : _searchFoods,
                   child: Text(NutriI18n.t('Buscar')),
                 ),
               ],
@@ -742,7 +844,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
             : NutriI18n.t('Biblioteca profesional'),
       ),
       trailing: FilledButton.tonal(
-        onPressed: _busy ? null : () => _addIngredient(food),
+        onPressed: _readOnly ? null : () => _addIngredient(food),
         child: Text(NutriI18n.t('Agregar')),
       ),
     );
@@ -782,14 +884,14 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
                     children: [
                       IconButton(
                         tooltip: NutriI18n.t('Editar cantidad'),
-                        onPressed: _busy
+                        onPressed: _readOnly
                             ? null
                             : () => _editIngredient(ingredient),
                         icon: const Icon(Icons.edit_outlined),
                       ),
                       IconButton(
                         tooltip: NutriI18n.t('Eliminar ingrediente'),
-                        onPressed: _busy
+                        onPressed: _readOnly
                             ? null
                             : () => setState(
                                 () => _ingredients.remove(ingredient),
@@ -810,6 +912,8 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
     final total = _totalNutrition;
     final perServing = _perServingNutrition;
     final servings = _number(_servings);
+    final yieldGrams = _number(_yieldGrams);
+    final per100g = yieldGrams > 0 ? total.scaled(100 / yieldGrams) : null;
 
     return Card(
       child: Padding(
@@ -827,6 +931,12 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
                   ? _nutritionDescription(servings)
                   : NutriI18n.t('Define un número de porciones válido.'),
             ),
+            if (yieldGrams > 0 && servings > 0 && (yieldGrams / servings).isFinite)
+              Text(NutriI18n.format('Peso final por porción: {grams} g', {
+                'grams': (yieldGrams / servings).toStringAsFixed(1),
+              })),
+            if (per100g != null)
+              Text(NutriI18n.t('Por 100 g de rendimiento final, sin ajuste por retención de nutrientes.')),
             const SizedBox(height: 12),
             Wrap(
               spacing: 10,
@@ -836,21 +946,25 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
                   'Energía',
                   total.displayAmount(NutrientCodes.energyKcal, 'kcal', partialLabel: NutriI18n.t('parcial')),
                   perServing.displayAmount(NutrientCodes.energyKcal, 'kcal', partialLabel: NutriI18n.t('parcial')),
+                  per100g?.displayAmount(NutrientCodes.energyKcal, 'kcal', partialLabel: NutriI18n.t('parcial')),
                 ),
                 _nutritionMetric(
                   'Proteína',
                   total.displayAmount(NutrientCodes.protein, 'g', partialLabel: NutriI18n.t('parcial')),
                   perServing.displayAmount(NutrientCodes.protein, 'g', partialLabel: NutriI18n.t('parcial')),
+                  per100g?.displayAmount(NutrientCodes.protein, 'g', partialLabel: NutriI18n.t('parcial')),
                 ),
                 _nutritionMetric(
                   'Carbohidratos',
                   total.displayAmount(NutrientCodes.carbohydrate, 'g', partialLabel: NutriI18n.t('parcial')),
                   perServing.displayAmount(NutrientCodes.carbohydrate, 'g', partialLabel: NutriI18n.t('parcial')),
+                  per100g?.displayAmount(NutrientCodes.carbohydrate, 'g', partialLabel: NutriI18n.t('parcial')),
                 ),
                 _nutritionMetric(
                   'Grasas',
                   total.displayAmount(NutrientCodes.fat, 'g', partialLabel: NutriI18n.t('parcial')),
                   perServing.displayAmount(NutrientCodes.fat, 'g', partialLabel: NutriI18n.t('parcial')),
+                  per100g?.displayAmount(NutrientCodes.fat, 'g', partialLabel: NutriI18n.t('parcial')),
                 ),
               ],
             ),
@@ -908,6 +1022,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
     String label,
     String total,
     String perServing,
+    String? per100g,
   ) {
     return Container(
       width: 210,
@@ -929,6 +1044,8 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
             _totalText(total),
             style: Theme.of(context).textTheme.bodySmall,
           ),
+          if (per100g != null)
+            Text('$per100g / 100 g', style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
     );

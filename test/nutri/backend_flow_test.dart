@@ -171,6 +171,47 @@ void main() {
     },
   );
 
+  test('recipe portfolio validates input and finds literal descriptions', () async {
+    final recipes = RecipeService();
+    final food = await FoodLibraryService().addProfessionalFood(
+      name: 'Arroz de prueba',
+      nutrients: const [],
+    );
+    final inputs = [RecipeIngredientInput(foodId: food, quantityGrams: 150)];
+    await expectLater(
+      recipes.create(Recipe(name: 'Inválida', servings: double.nan), inputs),
+      throwsArgumentError,
+    );
+    await expectLater(
+      recipes.create(Recipe(name: 'Inválida', yieldGrams: -1), inputs),
+      throwsArgumentError,
+    );
+    await expectLater(
+      recipes.create(Recipe(name: 'Inválida'), [
+        RecipeIngredientInput(foodId: food, quantityGrams: double.infinity),
+      ]),
+      throwsArgumentError,
+    );
+    await expectLater(
+      recipes.create(Recipe(name: 'Vacía'), []),
+      throwsArgumentError,
+    );
+    expect(await recipes.search('', limit: null), isEmpty);
+    final id = await recipes.create(
+      Recipe(name: 'Arroz cocido', servings: 2, yieldGrams: 200,
+          description: 'Guarnición 100% casera'),
+      inputs,
+    );
+    expect((await recipes.search('100%')).single.id, id);
+    expect(await recipes.search('_'), isEmpty);
+    expect((await recipes.getById(id))!.usedInPlan, isFalse);
+    await expectLater(
+      recipes.update(Recipe(id: id, name: 'Inválida', yieldGrams: double.infinity), inputs),
+      throwsArgumentError,
+    );
+    expect((await recipes.getById(id))!.recipe.yieldGrams, 200);
+  });
+
   test('complete local-first nutrition backend flow', () async {
     final officialCatalog = OfficialFoodCatalog(open: () async => officialDb);
 
@@ -272,6 +313,30 @@ void main() {
       recipeId: recipeId,
       servings: 1,
     );
+
+    expect((await recipeService.getById(recipeId))!.usedInPlan, isTrue);
+    final replacement = [
+      RecipeIngredientInput(foodId: localYogurtId, quantityGrams: 200),
+    ];
+    await expectLater(
+      recipeService.update(
+        Recipe(id: recipeId, name: 'Cambio bloqueado'),
+        replacement,
+      ),
+      throwsStateError,
+    );
+    await expectLater(recipeService.delete(recipeId), throwsStateError);
+    final copyId = await recipeService.duplicate(recipeId);
+    expect(copyId, isNot(recipeId));
+    final copy = (await recipeService.getById(copyId))!;
+    expect(copy.usedInPlan, isFalse);
+    expect(copy.items, hasLength(2));
+    await recipeService.update(
+      Recipe(id: copyId, name: 'Copia editable'),
+      replacement,
+    );
+    expect((await recipeService.getById(copyId))!.items.single.quantityGrams, 200);
+    expect((await recipeService.getById(recipeId))!.items, hasLength(2));
 
     final shopping = await ShoppingListService().forPlan(planId);
     expect(shopping, hasLength(2));

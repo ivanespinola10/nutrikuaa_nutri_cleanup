@@ -28,6 +28,34 @@ class NutriI18n {
   static String meal(String canonical) => t(canonical);
 
   static const Map<String, Map<String, String>> _translations = {
+    'No hay recetas que coincidan.': {
+      'en': 'No matching recipes.',
+      'pt': 'Nenhuma receita correspondente.',
+    },
+    'Receta utilizada en un plan': {
+      'en': 'Recipe used in a plan',
+      'pt': 'Receita utilizada em um plano',
+    },
+    'Duplica la receta para editarla sin alterar el plan original.': {
+      'en': 'Duplicate this recipe to edit it without changing the original plan.',
+      'pt': 'Duplique a receita para editá-la sem alterar o plano original.',
+    },
+    'Falta un ingrediente de esta receta.': {
+      'en': 'An ingredient is missing from this recipe.',
+      'pt': 'Falta um ingrediente desta receita.',
+    },
+    'El rendimiento debe ser mayor que cero.': {
+      'en': 'Yield must be greater than zero.',
+      'pt': 'O rendimento deve ser maior que zero.',
+    },
+    'Peso final por porción: {grams} g': {
+      'en': 'Final weight per serving: {grams} g',
+      'pt': 'Peso final por porção: {grams} g',
+    },
+    'Por 100 g de rendimiento final, sin ajuste por retención de nutrientes.': {
+      'en': 'Per 100 g of final yield, without nutrient retention adjustment.',
+      'pt': 'Por 100 g de rendimento final, sem ajuste de retenção de nutrientes.',
+    },
     'parcial': {'en': 'partial', 'pt': 'parcial'},
     'Composición incompleta en {count} día(s). Los subtotales parciales no confirman el cumplimiento de objetivos.': {
       'en': 'Incomplete composition on {count} day(s). Partial subtotals do not confirm target achievement.',
