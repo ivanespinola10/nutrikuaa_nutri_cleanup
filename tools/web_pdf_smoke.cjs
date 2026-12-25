@@ -102,6 +102,9 @@ async function reveal(page, locator, label) {
 
     await navigate(page, 'Planificador');
     await button(page, 'Nueva semana').click({timeout: 45000});
+    await button(page, 'Cancelar').click({timeout: 15000});
+    await button(page, 'Nueva semana').click({timeout: 15000});
+    await button(page, 'Crear semana').click({timeout: 15000});
     // Flutter exposes the card title and count as one accessible group.
     await page.getByRole('group', {name: /^Resumen semanal Días planificados: 0 de 7$/})
       .waitFor({timeout: 45000});

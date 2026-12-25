@@ -25,6 +25,7 @@ import '../domain/nutrition/nutrient.dart';
 import '../domain/patient.dart';
 import '../domain/recipe.dart';
 import 'food_source_selector.dart';
+import 'planner_week_picker.dart';
 import 'offline_plan_assistant_sheet.dart';
 
 class WeeklyPlannerPage extends StatefulWidget {
@@ -285,13 +286,34 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
       return;
     }
 
+    final monday = await showDialog<DateTime>(
+      context: context,
+      builder: (_) => PlannerWeekPicker(
+        initialDate: _details?.plan.startDate ?? DateTime.now(),
+        existing: {
+          for (final plan in _patientPlans)
+            if (plan.startDate != null) weekMonday(plan.startDate!),
+        },
+      ),
+    );
+    if (monday == null || !mounted || _selectedPatientId != patientId || _busy) return;
     await _execute(() async {
-      final now = DateTime.now();
-      final day = DateTime(now.year, now.month, now.day);
-      final monday = day.subtract(Duration(days: day.weekday - 1));
-      final sunday = monday.add(const Duration(days: 6));
+      final current = await _plans.listForPatient(patientId);
+      if (!mounted || _selectedPatientId != patientId) return;
+      for (final plan in current) {
+        final start = plan.startDate;
+        if (start == null || weekMonday(start) != monday || plan.id == null) continue;
+        setState(() {
+          _patientPlans = current;
+          _selectedDay = 0;
+          _selectedMealName = _mealNames.first;
+        });
+        await _loadPlan(plan.id!);
+        return;
+      }
+      final sunday = weekOffset(monday, 6);
       final name =
-          'Semana ${_two(monday.day)}/${_two(monday.month)}/${monday.year}';
+          '${NutriI18n.t('Semana')} ${_two(monday.day)}/${_two(monday.month)}/${monday.year}';
 
       final planId = await _plans.createPlan(
         MealPlan(
