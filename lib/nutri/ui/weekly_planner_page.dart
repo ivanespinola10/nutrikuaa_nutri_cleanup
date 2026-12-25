@@ -25,6 +25,7 @@ import '../domain/nutrition/nutrient.dart';
 import '../domain/patient.dart';
 import '../domain/recipe.dart';
 import 'food_source_selector.dart';
+import 'nutri_guide.dart';
 import 'planner_week_picker.dart';
 import 'offline_plan_assistant_sheet.dart';
 
@@ -692,7 +693,26 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
       ),
     );
 
-    if (targetDay == null) return;
+    if (targetDay == null || !mounted || _selectedPlanId != planId) return;
+    final sourceDay = _selectedDay;
+    final tr = guideText;
+    if (_details?.meals.any((m) => m.meal.dayIndex == targetDay && m.items.isNotEmpty) == true) {
+      final day = _dayLabel(targetDay);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(tr('¿Reemplazar las comidas?', 'Replace meals?', 'Substituir refeições?')),
+          content: Text(tr('Se reemplazará el contenido de $day, incluso las comidas que queden vacías.',
+              'This replaces the contents of $day, including meals that will become empty.',
+              'O conteúdo de $day será substituído, inclusive refeições que ficarão vazias.')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(NutriI18n.t('Cancelar'))),
+            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(tr('Reemplazar', 'Replace', 'Substituir'))),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted || _selectedPlanId != planId || _selectedDay != sourceDay) return;
+    }
 
     await _execute(() async {
       await _plans.copyDay(
@@ -1162,7 +1182,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
             ),
             const SizedBox(height: 4),
             Text(
-              NutriI18n.format('Días planificados: {count} de 7', {
+              NutriI18n.format('Días con comidas: {count} de 7', {
                 'count': plannedDays.length,
               }),
             ),

@@ -242,6 +242,7 @@ async function verifyPersistedCiphertext(page) {
     // close the document (including its dedicated worker) and reopen it.
     await offlinePage.getByRole('button', {name: 'Empezar gratis'}).click();
     await offlinePage.getByRole('button', {name: 'Aceptar y continuar'}).click({timeout: 45000});
+    await offlinePage.getByRole('button', {name: 'Omitir guía', exact: true}).click({timeout: 45000});
     await openPatients(offlinePage);
     await createPatient(offlinePage, syntheticFirstName, syntheticLastName);
     console.log('Synthetic patient created via the actual application while offline');
@@ -283,6 +284,7 @@ async function verifyPersistedCiphertext(page) {
     await expectAccessGate(recoveryPage);
     await recoveryPage.getByRole('button', {name: 'Empezar gratis'}).click();
     await recoveryPage.getByRole('button', {name: 'Aceptar y continuar'}).click({timeout: 45000});
+    await recoveryPage.getByRole('button', {name: 'Omitir guía', exact: true}).click({timeout: 45000});
     await openPatients(recoveryPage);
     await recoveryPage.getByText('Todavía no hay pacientes.', {exact: true}).waitFor({timeout: 45000});
     // A synthetic sentinel makes a destructive wrong-password regression fail

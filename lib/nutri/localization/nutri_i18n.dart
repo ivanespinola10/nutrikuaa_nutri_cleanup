@@ -85,6 +85,10 @@ class NutriI18n {
       'en': 'Review and export',
       'pt': 'Revisar e exportar',
     },
+    'Días con comidas: {count} de 7': {
+      'en': 'Days with meals: {count} of 7',
+      'pt': 'Dias com refeições: {count} de 7',
+    },
     'Días planificados: {count} de 7': {
       'en': 'Planned days: {count} of 7',
       'pt': 'Dias planejados: {count} de 7',

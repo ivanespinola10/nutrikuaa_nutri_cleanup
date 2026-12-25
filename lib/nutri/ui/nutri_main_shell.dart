@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'nutri_guide.dart';
 import '../application/commercial_access.dart';
 import '../application/food_catalog_mode.dart';
 import '../config/app_build_info.dart';
@@ -50,6 +53,39 @@ class _NutriMainShellState extends State<NutriMainShell> {
     final requested = widget.initialIndex;
     _index = requested < 0 ? 0 : requested > 5 ? 5 : requested;
     _loadFoodCatalogMode();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _welcome());
+  }
+
+  bool _showingGuide = false;
+  static const _guideKey = 'nutri.guide.seen.v1';
+
+  Future<void> _welcome() async {
+    if (widget.initialIndex != 0) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted || prefs.getBool(_guideKey) == true || _index != 0 ||
+          ModalRoute.of(context)?.isCurrent != true) return;
+      await _guide();
+    } catch (_) {
+      // Help remains available from the header without local preferences.
+    }
+  }
+
+  Future<void> _guide() async {
+    if (_showingGuide || !mounted) return;
+    _showingGuide = true;
+    try {
+      final page = await showNutriGuide(context, _index);
+      if (!mounted) return;
+      if (page != null && page != _index) _selectPage(page);
+      try {
+        await (await SharedPreferences.getInstance()).setBool(_guideKey, true);
+      } catch (_) {
+        // A preference write must never block the planner.
+      }
+    } finally {
+      _showingGuide = false;
+    }
   }
 
   Future<void> _loadFoodCatalogMode() async {
@@ -158,20 +194,27 @@ class _NutriMainShellState extends State<NutriMainShell> {
     );
   }
 
-  PreferredSizeWidget? _clinicalWarning() {
-    if (NutriBuildInfo.isProduction) return null;
-    return PreferredSize(
-      preferredSize: const Size.fromHeight(40),
-      child: Material(
-        color: Theme.of(context).colorScheme.tertiaryContainer,
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Center(child: Text(NutriBuildInfo.premiumPreview ? 'Premium de prueba · Sin cobros · Solo datos ficticios' : 'RC: solo pacientes ficticios. / Test data only. / Apenas dados fictícios.', textAlign: TextAlign.center)),
-          ),
-        ),
-      ),
+  PreferredSizeWidget _clinicalWarning() {
+    final tr = guideText;
+    final compact = MediaQuery.sizeOf(context).width < 600;
+    final guide = tr('Guía', 'Guide', 'Guia');
+    final feedback = tr('Sugerencias', 'Feedback', 'Sugestões');
+    return AppBar(
+      automaticallyImplyLeading: false,
+      toolbarHeight: 48,
+      backgroundColor: Theme.of(context).colorScheme.tertiaryContainer,
+      title: Text(NutriBuildInfo.isProduction ? 'Nutrikuaa Nutri' :
+        '${NutriBuildInfo.premiumPreview ? "Premium · " : ""}${tr("Solo datos ficticios", "Test data only", "Apenas dados fictícios")}',
+        style: Theme.of(context).textTheme.bodyMedium, maxLines: 2),
+      actions: [
+        if (compact) ...[
+          IconButton(tooltip: guide, onPressed: _guide, icon: const Icon(Icons.help_outline)),
+          IconButton(tooltip: feedback, onPressed: () => showNutriFeedback(context), icon: const Icon(Icons.feedback_outlined)),
+        ] else ...[
+          TextButton.icon(onPressed: _guide, icon: const Icon(Icons.help_outline), label: Text(guide)),
+          TextButton.icon(onPressed: () => showNutriFeedback(context), icon: const Icon(Icons.feedback_outlined), label: Text(feedback)),
+        ],
+      ],
     );
   }
 

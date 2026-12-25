@@ -91,7 +91,12 @@ async function reveal(page, locator, label) {
     await button(page, premium ? 'Probar Premium' : 'Empezar gratis').click({timeout: 45000});
     await button(page, 'Aceptar y continuar').click({timeout: 45000});
 
-    await navigate(page, 'Pacientes');
+    await button(page, 'Omitir guía').click({timeout: 45000});
+    await button(page, 'Sugerencias').click({timeout: 15000});
+    await button(page, 'Abrir correo').waitFor({timeout: 15000});
+    await button(page, 'Cerrar').click({timeout: 15000});
+    await button(page, 'Guía').click({timeout: 15000});
+    await button(page, 'Ir a pacientes').click({timeout: 15000});
     await button(page, 'Nuevo paciente').click({timeout: 45000});
     await fillVerified(page, 'Nombre', firstName);
     await fillVerified(page, 'Apellido', lastName);
@@ -106,7 +111,7 @@ async function reveal(page, locator, label) {
     await button(page, 'Nueva semana').click({timeout: 15000});
     await button(page, 'Crear semana').click({timeout: 15000});
     // Flutter exposes the card title and count as one accessible group.
-    await page.getByRole('group', {name: /^Resumen semanal Días planificados: 0 de 7$/})
+    await page.getByRole('group', {name: /^Resumen semanal Días con comidas: 0 de 7$/})
       .waitFor({timeout: 45000});
     const source = page.getByRole('checkbox', {name: 'USDA completo', exact: true});
     await reveal(page, source, 'USDA completo');
@@ -129,7 +134,7 @@ async function reveal(page, locator, label) {
     await page.mouse.move(1200, 500);
     await page.mouse.wheel(0, -5000);
     await page.waitForTimeout(400);
-    await page.getByRole('group', {name: /^Resumen semanal Días planificados: 1 de 7$/})
+    await page.getByRole('group', {name: /^Resumen semanal Días con comidas: 1 de 7$/})
       .waitFor({timeout: 60000});
     console.log('Synthetic weekly plan with bundled catalog food created offline');
 
