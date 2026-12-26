@@ -104,7 +104,7 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
         content: Text(
           'No podemos recuperar la contraseña. No borres los datos del navegador. Tu espacio actual seguirá cifrado y podrás volver a él si recordás la contraseña.\\n\\n'
           '${_hasNext ? "Pasá al espacio siguiente hasta llegar al último para crear uno nuevo." : "Podés empezar de cero en un espacio vacío con una contraseña nueva."}\\n\\n'
-          'Para recuperar datos de una copia, creá otro espacio y elegí Configuración → Restaurar backup. Seleccioná tu archivo .nutrikuaa e ingresá la contraseña del respaldo. Solo recuperarás lo guardado en esa copia. Sin respaldo, el nuevo espacio estará vacío.',
+          'Para recuperar datos de una copia, creá otro espacio y elegí Restaurar backup en Configuración. Seleccioná tu archivo .nutrikuaa e ingresá la contraseña del respaldo. Solo recuperarás lo guardado en esa copia. Sin respaldo, el nuevo espacio estará vacío.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false),
