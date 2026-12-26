@@ -7,7 +7,7 @@ bloqueados hasta completar QA y la aprobación comercial.
 
 - Acceso gratuito inmediato, sin registro obligatorio.
 - Hasta tres pacientes activos en la versión gratuita.
-- Premium inicial: USD 30, pago único.
+- Premium inicial: USD 39,90, pago único.
 - Sin suscripción ni publicidad.
 - Licencia sin vencimiento, con hasta tres activaciones.
 - Uso offline después de una activación válida.
@@ -17,7 +17,7 @@ bloqueados hasta completar QA y la aprobación comercial.
 ## Flujo de compra
 
 1. El profesional prueba Nutrikuaa Nutri sin crear una cuenta.
-2. Pulsa **Comprar Premium — USD 30**.
+2. Pulsa **Comprar Premium — USD 39,90**.
 3. La app abre el checkout oficial de Dodo Payments.
 4. Dodo procesa el pago y entrega la clave de licencia.
 5. El profesional introduce la clave en Nutrikuaa Nutri.

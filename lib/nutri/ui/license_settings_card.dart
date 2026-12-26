@@ -215,7 +215,7 @@ class _LicenseSettingsCardState extends State<LicenseSettingsCard> {
                   ? 'Premium está autorizado mediante un permiso firmado que '
                     'puede verificarse localmente sin iniciar sesión.'
                   : 'La versión gratuita funciona sin cuenta. Premium es una '
-                    'compra única de USD 30 con hasta tres activaciones.',
+                    'compra única de USD 39,90 con hasta tres activaciones.',
             ),
             if (!activationReady) ...[
               const SizedBox(height: 8),
@@ -245,7 +245,7 @@ class _LicenseSettingsCardState extends State<LicenseSettingsCard> {
                 OutlinedButton.icon(
                   onPressed: _busy ? null : _openCheckout,
                   icon: const Icon(Icons.shopping_cart_outlined),
-                  label: const Text('Comprar Premium — USD 30'),
+                  label: const Text('Comprar Premium — USD 39,90'),
                 ),
                 if (premium)
                   OutlinedButton.icon(

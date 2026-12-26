@@ -7,7 +7,7 @@ class NutriLicenseConfig {
     'NUTRI_DODO_PRODUCT_ID',
   );
 
-  static const String checkoutUrl = String.fromEnvironment(
+  static const String _checkoutUrl = String.fromEnvironment(
     'NUTRI_DODO_CHECKOUT_URL',
   );
 
@@ -32,15 +32,41 @@ class NutriLicenseConfig {
   static const LicenseProductConfig product = LicenseProductConfig(
     productId: productId,
     productName: 'Nutrikuaa Nutri',
-    priceUsd: 30,
+    priceUsd: 39.90,
     maxActivations: 3,
   );
 
+  // Only an explicitly compiled local Dodo TEST build may use HTTP.
+  static const bool loopbackQaRequested =
+      bool.fromEnvironment('NUTRI_DODO_LOOPBACK_QA');
+  static const String qaServiceUrl =
+      'http://127.0.0.1:5001/demo-nutri-dodo/us-central1/nutriLicense';
+  static const String qaProductId = 'pdt_0NuwT0xNsZkAGtbRvBZPU';
+  static const String qaCheckoutUrl =
+      'https://test.checkout.dodopayments.com/buy/pdt_0NuwT0xNsZkAGtbRvBZPU?quantity=1';
+
+  static bool get isLoopbackQa =>
+      loopbackQaRequested &&
+      !const bool.fromEnvironment('NUTRI_PRODUCTION') &&
+      !allowLiveEnvironment &&
+      environment == LicensingEnvironment.test &&
+      Uri.base.scheme == 'http' &&
+      Uri.base.host == '127.0.0.1' &&
+      Uri.base.port == 18765 &&
+      productId == qaProductId &&
+      licenseServiceUrl == qaServiceUrl &&
+      _checkoutUrl == qaCheckoutUrl;
+
+  static String get checkoutUrl =>
+      loopbackQaRequested && !isLoopbackQa ? '' : _checkoutUrl;
+
   static bool get isActivationConfigured =>
       productId.trim().isNotEmpty &&
-      isSecureEndpoint(licenseServiceUrl) &&
       licensePublicKeyBase64.trim().isNotEmpty &&
-      (environment == LicensingEnvironment.test || allowLiveEnvironment);
+      (loopbackQaRequested
+          ? isLoopbackQa
+          : isSecureEndpoint(licenseServiceUrl) &&
+              (environment == LicensingEnvironment.test || allowLiveEnvironment));
 
   static bool isSecureEndpoint(String value) {
     final uri = Uri.tryParse(value.trim());

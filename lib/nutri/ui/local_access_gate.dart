@@ -283,7 +283,7 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
                       OutlinedButton.icon(
                         onPressed: _licensingBusy ? null : _openCheckout,
                         icon: const Icon(Icons.workspace_premium_outlined),
-                        label: const Text('Comprar Premium — USD 30'),
+                        label: const Text('Comprar Premium — USD 39,90'),
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton(

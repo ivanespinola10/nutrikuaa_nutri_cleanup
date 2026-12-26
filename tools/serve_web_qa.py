@@ -1,5 +1,6 @@
 """Serve the private web build on loopback with the hosting policy enforced."""
 import json
+import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -9,6 +10,14 @@ headers = {item["key"]: item["value"] for rule in hosting["headers"]
 policy = "Content-Security-Policy"
 if policy not in headers:
     headers[policy] = headers.pop(policy + "-Report-Only")
+
+
+# The alternate local port and CSP exception are exclusive to Dodo QA.
+if "--dodo-test" in sys.argv:
+    headers[policy] = headers[policy].replace(
+        "connect-src 'self' blob: https://us-central1-nutrikuaa-nutri.cloudfunctions.net;",
+        "connect-src 'self' blob: http://127.0.0.1:5001;",
+    )
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -22,10 +31,10 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    import sys
     import webbrowser
-    preview = "--preview" in sys.argv
-    port = 18764 if '--premium' in sys.argv else (18763 if preview else 8080)
+    dodo_test = "--dodo-test" in sys.argv
+    preview = "--preview" in sys.argv or dodo_test
+    port = 18765 if dodo_test else (18764 if '--premium' in sys.argv else (18763 if preview else 8080))
     with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
         if preview:
             url = f"http://127.0.0.1:{port}/"

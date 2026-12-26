@@ -60,3 +60,6 @@ functions/node_modules/
 functions/.env
 functions/.env.*
 functions/.secret.local
+
+# Dodo local emulator state and QA build settings
+.nutri-dodo-qa/
