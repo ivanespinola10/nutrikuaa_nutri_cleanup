@@ -85,9 +85,9 @@ async function reveal(page, locator, label) {
       'The full browser must support inline PDF viewing to exercise this gate');
     await context.setOffline(true);
 
-    await fillVerified(page, 'Contraseña local', password);
-    await fillVerified(page, 'Confirmar contraseña local', password);
-    await button(page, 'Crear y continuar').click();
+    await fillVerified(page, 'Creá una contraseña', password);
+    await fillVerified(page, 'Confirmá tu contraseña', password);
+    await button(page, 'Comenzar gratis').click();
     await button(page, premium ? 'Probar Premium' : 'Empezar gratis').click({timeout: 45000});
     await button(page, 'Aceptar y continuar').click({timeout: 45000});
 
@@ -223,7 +223,7 @@ async function reveal(page, locator, label) {
       }
       await page.reload({waitUntil: 'load'});
       await fillVerified(page, 'Contraseña local', password);
-      await button(page, 'Desbloquear').click();
+      await button(page, 'Ingresar a mi espacio').click();
       await navigate(page, 'Pacientes');
       for (const name of [firstName, 'DOS', 'TRES', 'CUATRO']) {
         await page.getByText(name + ' ' + lastName, {exact: false}).first().waitFor({timeout: 15000});

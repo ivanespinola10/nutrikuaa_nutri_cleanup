@@ -142,7 +142,7 @@ async function chooseEncryptedBackup(page, backup, value) {
   ]);
   await chooser.setFiles({name: backup.name, mimeType: 'application/octet-stream', buffer: backup.bytes});
   await enterPassword(page, 'Contraseña del backup', value);
-  await page.getByRole('button', {name: 'Desbloquear', exact: true}).click();
+  await page.getByRole('button', {name: 'Ingresar a mi espacio', exact: true}).click();
 }
 async function verifyPersistedCiphertext(page) {
   // Inspect the real OPFS file read-only while the vault is still locked.
@@ -180,22 +180,25 @@ async function verifyPersistedCiphertext(page) {
     const storageStatus = async () => {
       const state = await page.evaluate(() => window.nutriPwaStatus.persisted);
       const message = state === true ? 'Almacenamiento persistente confirmado.'
-        : state === false ? 'El navegador no ha concedido almacenamiento persistente.'
-        : 'No se pudo verificar la persistencia del almacenamiento.';
+        : state === false ? 'El navegador podría liberar espacio y borrar tus datos.'
+        : 'No pudimos verificar si el navegador conservará tus datos.';
       await page.getByText(message, {exact: false}).first().waitFor({timeout: 15000});
       return state;
     };
-    await page.getByText('Si borras los datos del sitio', {exact: false}).first().waitFor({timeout: 45000});
+    const help = page.getByText('¿Cómo protejo mis datos?', {exact: false}).first();
+    await help.click({timeout: 45000});
+    await page.getByText('Si borrás los datos del sitio', {exact: false}).first().waitFor({timeout: 15000});
+    await help.click();
     await waitForStatus(page, 'persistenceChecks', 1, 15000);
     if ((await storageStatus()) !== true) {
-      await page.getByRole('button', {name: 'Solicitar almacenamiento persistente'}).click();
+      await page.getByRole('button', {name: 'Pedir al navegador que conserve mis datos'}).click();
       await waitForStatus(page, 'persistenceChecks', 2, 15000);
       await storageStatus();
     }
     console.log('Browser storage status and data-clearing warning verified');
-    await enterPassword(page, 'Contraseña local', password);
-    await enterPassword(page, 'Confirmar contraseña local', password);
-    await page.getByRole('button', {name: 'Crear y continuar'}).click();
+    await enterPassword(page, 'Creá una contraseña', password);
+    await enterPassword(page, 'Confirmá tu contraseña', password);
+    await page.getByRole('button', {name: 'Comenzar gratis'}).click();
     await expectAccessGate(page);
     console.log('New encrypted vault opened; local access gate rendered');
     // The first tab holds both the clinical connection and Web Lock. A
@@ -216,7 +219,7 @@ async function verifyPersistedCiphertext(page) {
     const offlinePhases = observe(offlinePage);
     await offlinePage.goto(origin + '/', { waitUntil: 'load', timeout });
     await enterPassword(offlinePage, 'Contraseña local', 'incorrect-password');
-    await offlinePage.getByRole('button', {name: 'Desbloquear', exact: true}).click();
+    await offlinePage.getByRole('button', {name: 'Ingresar a mi espacio', exact: true}).click();
     await offlinePage.getByText('No se pudo desbloquear.', {exact: false})
       .or(offlinePage.getByText('Utiliza entre 12 y 256 caracteres', {exact: false}))
       .waitFor({timeout: 45000});
@@ -224,7 +227,7 @@ async function verifyPersistedCiphertext(page) {
       'Synthetic wrong password did not reach the Dart controller intact');
     assert(offlinePhases.includes('NUTRI_QA sqlite configure-failed'), 'Expected rejection by the clinical database authentication callback');
     await enterPassword(offlinePage, 'Contraseña local', password);
-    await offlinePage.getByRole('button', {name: 'Desbloquear', exact: true}).click();
+    await offlinePage.getByRole('button', {name: 'Ingresar a mi espacio', exact: true}).click();
     await expectAccessGate(offlinePage);
     assert(offlinePhases.includes('NUTRI_QA sqlite configure-complete'), 'Correct key did not reach authenticated SQLite configuration');
     const results = await offlinePage.evaluate(async () => {
@@ -251,10 +254,10 @@ async function verifyPersistedCiphertext(page) {
     activePage = reopenedPage;
     const reopenPhases = observe(reopenedPage);
     await reopenedPage.goto(origin + '/', {waitUntil: 'load', timeout});
-    await reopenedPage.getByRole('button', {name: 'Desbloquear', exact: true}).waitFor({timeout: 45000});
+    await reopenedPage.getByRole('button', {name: 'Ingresar a mi espacio', exact: true}).waitFor({timeout: 45000});
     await verifyPersistedCiphertext(reopenedPage);
     await enterPassword(reopenedPage, 'Contraseña local', password);
-    await reopenedPage.getByRole('button', {name: 'Desbloquear', exact: true}).click();
+    await reopenedPage.getByRole('button', {name: 'Ingresar a mi espacio', exact: true}).click();
     await openPatients(reopenedPage);
     assert(reopenPhases.includes('NUTRI_QA sqlite configure-complete'), 'Patient reopen did not authenticate SQLite');
     await reopenedPage.getByText(syntheticPatient, {exact: false}).first().waitFor({timeout: 45000});
@@ -278,9 +281,9 @@ async function verifyPersistedCiphertext(page) {
     await recoveryPage.goto(origin + '/', {waitUntil: 'load', timeout});
     await waitForStatus(recoveryPage, 'offlineReady', true, 180000);
     await recoveryContext.setOffline(true);
-    await enterPassword(recoveryPage, 'Contraseña local', recoveryVaultPassword);
-    await enterPassword(recoveryPage, 'Confirmar contraseña local', recoveryVaultPassword);
-    await recoveryPage.getByRole('button', {name: 'Crear y continuar'}).click();
+    await enterPassword(recoveryPage, 'Creá una contraseña', recoveryVaultPassword);
+    await enterPassword(recoveryPage, 'Confirmá tu contraseña', recoveryVaultPassword);
+    await recoveryPage.getByRole('button', {name: 'Comenzar gratis'}).click();
     await expectAccessGate(recoveryPage);
     await recoveryPage.getByRole('button', {name: 'Empezar gratis'}).click();
     await recoveryPage.getByRole('button', {name: 'Aceptar y continuar'}).click({timeout: 45000});
@@ -320,10 +323,10 @@ async function verifyPersistedCiphertext(page) {
     activePage = restoredPage;
     const restorePhases = observe(restoredPage);
     await restoredPage.goto(origin + '/', {waitUntil: 'load', timeout});
-    await restoredPage.getByRole('button', {name: 'Desbloquear', exact: true}).waitFor({timeout: 45000});
+    await restoredPage.getByRole('button', {name: 'Ingresar a mi espacio', exact: true}).waitFor({timeout: 45000});
     await verifyPersistedCiphertext(restoredPage);
     await enterPassword(restoredPage, 'Contraseña local', recoveryVaultPassword);
-    await restoredPage.getByRole('button', {name: 'Desbloquear', exact: true}).click();
+    await restoredPage.getByRole('button', {name: 'Ingresar a mi espacio', exact: true}).click();
     await openPatients(restoredPage);
     assert(restorePhases.includes('NUTRI_QA sqlite configure-complete'), 'Restored vault did not authenticate SQLite');
     await restoredPage.getByText(syntheticPatient, {exact: false}).first().waitFor({timeout: 45000});
@@ -345,7 +348,7 @@ async function verifyPersistedCiphertext(page) {
     observe(verify);
     await verify.goto(origin + '/', {waitUntil: 'load', timeout});
     await enterPassword(verify, 'Contraseña local', recoveryVaultPassword);
-    await verify.getByRole('button', {name: 'Desbloquear', exact: true}).click();
+    await verify.getByRole('button', {name: 'Ingresar a mi espacio', exact: true}).click();
     await openPatients(verify);
     for (const first of [syntheticFirstName, 'QA_DOS', 'QA_TRES']) {
       await verify.getByText(first + ' ' + syntheticLastName, {exact: false}).first().waitFor({timeout: 15000});
@@ -360,19 +363,19 @@ async function verifyPersistedCiphertext(page) {
     await verify.getByRole('button', {name: 'Cancelar', exact: true}).click();
     await logout.click();
     await verify.getByRole('button', {name: 'Cerrar y bloquear', exact: true}).click();
-    await verify.getByRole('button', {name: 'Desbloquear', exact: true}).waitFor({timeout: 45000});
+    await verify.getByRole('button', {name: 'Ingresar a mi espacio', exact: true}).waitFor({timeout: 45000});
     assert.equal(await verify.getByText(syntheticPatient, {exact: false}).count(), 0);
     const lockedButton = name => verify.getByRole('button', {name, exact: true});
     await lockedButton('Olvidé mi contraseña').click();
     await lockedButton('Cancelar').click();
     await lockedButton('Olvidé mi contraseña').click();
     await lockedButton('Crear espacio nuevo').click();
-    await lockedButton('Crear y continuar').waitFor({timeout: 45000});
+    await lockedButton('Comenzar gratis').waitFor({timeout: 45000});
     await lockedButton('Volver al espacio anterior').click();
-    await lockedButton('Desbloquear').waitFor({timeout: 45000});
+    await lockedButton('Ingresar a mi espacio').waitFor({timeout: 45000});
     console.log('Offline recovery cancelled, new slot selected, original vault selected again');
     await enterPassword(verify, 'Contraseña local', recoveryVaultPassword);
-    await verify.getByRole('button', {name: 'Desbloquear', exact: true}).click();
+    await verify.getByRole('button', {name: 'Ingresar a mi espacio', exact: true}).click();
     await openPatients(verify);
     for (const first of [syntheticFirstName, 'QA_DOS', 'QA_TRES']) {
       await verify.getByText(first + ' ' + syntheticLastName, {exact: false}).first().waitFor({timeout: 15000});
