@@ -1,0 +1,11 @@
+{
+  "NUTRI_DODO_PRODUCT_ID": "pdt_0NuwT0xNsZkAGtbRvBZPU",
+  "NUTRI_DODO_CHECKOUT_URL": "https://test.checkout.dodopayments.com/buy/pdt_0NuwT0xNsZkAGtbRvBZPU?quantity=1",
+  "NUTRI_LICENSE_SERVICE_URL": "http://127.0.0.1:5001/demo-nutri-dodo/us-central1/nutriLicense",
+  "NUTRI_LICENSE_PUBLIC_KEY_BASE64": "1PhTYPNfXqtV+9/Bn3uCbVXmZ/skLSFDkY/Yat4IQfs=",
+  "NUTRI_DODO_ENVIRONMENT": "test",
+  "NUTRI_ALLOW_LIVE_DODO": "false",
+  "NUTRI_DODO_LOOPBACK_QA": "true",
+  "NUTRI_PRODUCTION": "false",
+  "NUTRI_PREMIUM_PREVIEW": "false"
+}

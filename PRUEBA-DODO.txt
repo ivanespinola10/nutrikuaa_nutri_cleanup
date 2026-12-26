@@ -1,0 +1,22 @@
+NUTRIKUAA NUTRI - PRUEBA DE ACTIVACION DODO TEST
+================================================
+1. Extrae todos los archivos de este ZIP en una carpeta nueva de tu PC.
+2. No borres ni cambies el directorio Nutri-Dodo-QA generado antes.
+3. Abre Probar-Nutri-Dodo.cmd con doble clic.
+4. Espera a que la app se abra en http://127.0.0.1:18765/.
+5. Crea una contrasena local ficticia. Pulsa Activar Premium y pega
+   la licencia DODO TEST de tu correo. No la compartas.
+6. Crea cuatro pacientes ficticios. Desconecta Internet, recarga
+   y verifica que Premium permanezca activo.
+7. Reconecta. Valida la licencia y luego desactiva la instalacion.
+   Verifica que la app vuelva a Gratis y conserve los datos.
+   Comprueba el contador de activaciones de Dodo TEST.
+8. Cierra normalmente la prueba para exportar los datos del emulador.
+   No borres perfil de navegador o datos QA mientras hay una activacion.
+
+Requisitos: Node 22 (o 24 en el emulador), Java 21, Python 3, Internet
+para descargar dependencias y la primera activacion. Sin Flutter ni VS Code.
+El archivo no contiene claves privadas, ni datos de pacientes.
+NO publicarlo, NO usar datos reales, NO habilitar pagos reales.
+Si aparece un error, conserva la ventana y comparte solo el mensaje
+de error (sin claves, tokens ni datos clinicos). 

@@ -1,0 +1,61 @@
+name: Nutri Dodo TEST - private build
+on:
+  push:
+    branches:
+      - codex/nutri-dodo-test-20261226
+permissions:
+  contents: read
+concurrency:
+  group: nutri-dodo-test
+  cancel-in-progress: true
+jobs:
+  private-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Test signing service
+        run: |
+          node --check functions/index.js
+          node --test functions/test/*.test.js
+      - name: Resolve and test Flutter app
+        run: |
+          flutter pub get
+          git diff --exit-code -- pubspec.lock
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+          dart run tools/setup_sqlite_web.dart
+      - name: Build loopback-only TEST app
+        run: |
+          flutter build web --release --pwa-strategy=none --no-web-resources-cdn \
+            --dart-define-from-file=config/dodo_qa_public.json
+          python3 tools/build_web_pwa.py
+      - name: Create package containing no secrets
+        run: |
+          mkdir -p qa-package/build qa-package/scripts qa-package/tools
+          cp -r build/web qa-package/build/
+          cp scripts/run_dodo_prebuilt.ps1 qa-package/scripts/
+          cp tools/serve_web_qa.py qa-package/tools/
+          cp firebase.json Probar-Nutri-Dodo.cmd PRUEBA-DODO.txt qa-package/
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path('qa-package')
+          cfg = json.loads(pathlib.Path('config/dodo_qa_public.json').read_text())
+          hashes = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          (root / 'DODO-QA-BUILD.json').write_text(json.dumps({'key':cfg['NUTRI_LICENSE_PUBLIC_KEY_BASE64'],'files':hashes}, indent=2), encoding='utf-8')
+          PY
+          test ! -e qa-package/functions
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nutri-Dodo-TEST
+          path: qa-package/
+          if-no-files-found: error
+          retention-days: 14

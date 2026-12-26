@@ -1,10 +1,11 @@
 """Serve the private web build on loopback with the hosting policy enforced."""
 import json
+import os
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-hosting = json.loads(Path("firebase.json").read_text(encoding="utf-8"))["hosting"]
+hosting = json.loads((Path(__file__).resolve().parent.parent / "firebase.json").read_text(encoding="utf-8"))["hosting"]
 headers = {item["key"]: item["value"] for rule in hosting["headers"]
            if rule["source"] == "**" for item in rule["headers"]}
 policy = "Content-Security-Policy"
@@ -14,6 +15,12 @@ if policy not in headers:
 
 # The alternate local port and CSP exception are exclusive to Dodo QA.
 if "--dodo-test" in sys.argv:
+    package_web = os.environ.get("NUTRI_DODO_QA_WEB_ROOT")
+    if package_web:
+        web_root = Path(package_web).resolve()
+        if not (web_root / "main.dart.js").is_file() or not (web_root / "nutri_offline_worker.js").is_file():
+            raise SystemExit("Build Dodo TEST incompleto.")
+        hosting["public"] = str(web_root)
     headers[policy] = headers[policy].replace(
         "connect-src 'self' blob: https://us-central1-nutrikuaa-nutri.cloudfunctions.net;",
         "connect-src 'self' blob: http://127.0.0.1:5001;",
