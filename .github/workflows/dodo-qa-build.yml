@@ -49,7 +49,7 @@ jobs:
           import hashlib, json, pathlib
           root = pathlib.Path('qa-package')
           cfg = json.loads(pathlib.Path('config/dodo_qa_public.json').read_text())
-          hashes = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          hashes = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file() and not any(part.startswith('.') for part in p.relative_to(root).parts)}
           (root / 'DODO-QA-BUILD.json').write_text(json.dumps({'key':cfg['NUTRI_LICENSE_PUBLIC_KEY_BASE64'],'files':hashes}, indent=2), encoding='utf-8')
           PY
           test ! -e qa-package/functions
