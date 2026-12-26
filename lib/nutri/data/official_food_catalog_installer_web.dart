@@ -98,7 +98,7 @@ class OfficialFoodCatalogInstaller {
       await OfficialFoodCatalogVerifier.verifyDatabase(db, bundled);
       return true;
     } catch (error) {
-      if (const bool.fromEnvironment('NUTRI_CLINICAL_QA_LOGS')) {
+      if (const bool.fromEnvironment('NUTRI_CLINICAL_QA_LOGS') && Uri.base.host == '127.0.0.1') {
         debugPrint('NUTRI_QA catalog validation failed (${error.runtimeType})');
       }
       return false;
