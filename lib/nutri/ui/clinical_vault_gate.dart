@@ -228,44 +228,77 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
   @override
   Widget build(BuildContext context) {
     if (_unlocked) return LocalAccessGate(onSignOut: _signOut);
-    return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Icon(Icons.lock_outline, size: 52),
-                const SizedBox(height: 16),
-                Text('Nutrikuaa Nutri', textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium),
-                const SizedBox(height: 12),
-                Text(_exists ? 'Desbloquear datos locales' : 'Crear protección local',
-                    textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                const Text('Sin cuenta ni conexión obligatoria. La contraseña no se guarda ni puede recuperarse. Conserva un respaldo cifrado externo. RC: utiliza solo datos ficticios.'),
-                const SizedBox(height: 12),
-                const Text(
-                  'Si borras los datos del sitio o eliminas este perfil del navegador, perderás los registros locales incluso con almacenamiento persistente. Usa un perfil normal y guarda el respaldo fuera del navegador.',
-                ),
-                const SizedBox(height: 8),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(_checkingStorage
-                      ? 'Comprobando almacenamiento…'
-                      : switch (_persisted) {
-                          true => 'Almacenamiento persistente confirmado.',
-                          false => 'El navegador no ha concedido almacenamiento persistente.',
-                          null => 'No se pudo verificar la persistencia del almacenamiento.',
-                        }),
-                ),
-                if (!_checkingStorage && _persisted != true && !_inspectionFailed)
-                  TextButton(
-                    onPressed: _busy ? null : () => _checkStorage(request: true),
-                    child: const Text('Solicitar almacenamiento persistente'),
-                  ),
+    const green = Color(0xff125c4e);
+    const ink = Color(0xff122f36);
+    final first = !_exists && !_loading && !_inspectionFailed;
+    final theme = Theme.of(context).textTheme;
+    Widget benefit(IconData icon, String label) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(children: [
+        Icon(icon, size: 20, color: green),
+        const SizedBox(width: 10),
+        Expanded(child: Text(label, style: theme.bodyLarge)),
+      ]),
+    );
+    final intro = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Image.asset('web/icons/Icon-192.png', width: 54, height: 54,
+              excludeFromSemantics: true),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(child: Text('Nutrikuaa Nutri',
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: ink))),
+        ]),
+        if (first) ...[
+          const SizedBox(height: 22),
+          const Text('Tu consulta nutricional, bajo tu control.',
+            style: TextStyle(fontSize: 32, height: 1.15, fontWeight: FontWeight.w700,
+              letterSpacing: -0.8, color: green)),
+          const SizedBox(height: 10),
+          benefit(Icons.wifi_off_rounded, 'Trabajá sin conexión después de la primera carga.'),
+          benefit(Icons.devices_outlined, 'Tus datos quedan en este navegador.'),
+          benefit(Icons.person_outline, 'Sin registro ni suscripción obligatoria.'),
+        ],
+        const SizedBox(height: 18),
+        const Text('Demo gratuita · Usá solo datos ficticios.',
+          style: TextStyle(color: green, fontWeight: FontWeight.w600)),
+      ],
+    );
+    Widget passwordField(bool confirm) {
+      final next = !_exists && !confirm;
+      return TextField(
+        controller: confirm ? _confirmation : _password,
+        obscureText: true, autocorrect: false, enableSuggestions: false, enabled: !_busy,
+        textInputAction: next ? TextInputAction.next : TextInputAction.done,
+        onSubmitted: next ? null : (_) => _unlock(),
+        decoration: InputDecoration(
+          prefixIcon: const Icon(Icons.lock_outline_rounded, size: 19),
+          labelText: confirm ? 'Confirmá tu contraseña' : _exists ? 'Contraseña local' : 'Creá una contraseña',
+          helperText: next ? 'Entre 12 y 256 caracteres' : null,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+    }
+    final form = Container(
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 480 ? 16 : 28),
+      decoration: BoxDecoration(
+        color: Colors.white, borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xffd8e7e2)),
+        boxShadow: const [BoxShadow(color: Color(0x0c103e35), blurRadius: 28, offset: Offset(0, 8))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(_loading ? 'Preparando tu espacio…' : _inspectionFailed ? 'Revisá el almacenamiento'
+          : _exists ? 'Bienvenido de nuevo' : 'Creá tu espacio de trabajo',
+          style: theme.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: ink)),
+        if (!_loading && !_inspectionFailed) ...[
+          const SizedBox(height: 8),
+          Text(_exists ? 'Ingresá tu contraseña para abrir los datos de este navegador.'
+              : 'Esta contraseña protege tus datos en este dispositivo. No podemos recuperarla.'),
+        ],
                 if (_legacy) ...[
                   const SizedBox(height: 12),
                   const Text('Se detectó una base anterior. No se ha modificado ni eliminado. Exporta un respaldo cifrado desde la versión anterior y restáuralo en esta versión. Los expedientes anteriores no aparecen automáticamente.'),
@@ -282,18 +315,18 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
                   const Text('Cierra y vuelve a abrir esta página para volver a comprobar el almacenamiento.'),
                 ] else ...[
                   const SizedBox(height: 16),
-                  TextField(controller: _password, obscureText: true,
-                    autocorrect: false, enableSuggestions: false, enabled: !_busy,
-                    decoration: const InputDecoration(labelText: 'Contraseña local')),
+
+                  passwordField(false),
                   if (!_exists) ...[
                     const SizedBox(height: 12),
-                    TextField(controller: _confirmation, obscureText: true,
-                      autocorrect: false, enableSuggestions: false, enabled: !_busy,
-                      decoration: const InputDecoration(labelText: 'Confirmar contraseña local')),
+                    passwordField(true),
                   ],
                   const SizedBox(height: 16),
-                  FilledButton(onPressed: _busy ? null : _unlock,
-                    child: Text(_busy ? 'Abriendo...' : _exists ? 'Desbloquear' : 'Crear y continuar')),
+                  FilledButton(
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 48),
+                      backgroundColor: green, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                    onPressed: _busy ? null : _unlock,
+                    child: Text(_busy ? 'Abriendo…' : _exists ? 'Ingresar a mi espacio' : 'Comenzar gratis')),
                   if (_exists)
                     TextButton(onPressed: _busy ? null : _forgot,
                       child: const Text('Olvidé mi contraseña')),
@@ -309,11 +342,52 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
                         child: const Text('Espacio siguiente')),
                   ],
                 ],
-              ],
-            ),
-          ),
+
+        const SizedBox(height: 12),
+        if (!_inspectionFailed) ...[
+          Semantics(liveRegion: true, child: Text(_checkingStorage
+            ? 'Comprobando almacenamiento…'
+            : switch (_persisted) {
+              true => 'Almacenamiento persistente confirmado.',
+              false => 'El navegador podría liberar espacio y borrar tus datos.',
+              null => 'No pudimos verificar si el navegador conservará tus datos.',
+            }, style: theme.bodyMedium)),
+          if (!_checkingStorage && _persisted != true)
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+              onPressed: _busy ? null : () => _checkStorage(request: true),
+              icon: const Icon(Icons.shield_outlined, size: 18),
+              label: const Text('Pedir al navegador que conserve mis datos'),
+            )),
+        ],
+        const Text('Guardá un respaldo cifrado fuera del navegador.'),
+        const ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: EdgeInsets.only(bottom: 8),
+          title: Text('¿Cómo protejo mis datos?', style: TextStyle(fontSize: 14, color: green)),
+          children: [
+            Text('El permiso reduce el riesgo de borrado automático. Si borrás los datos del sitio o eliminás el perfil, perderás los registros incluso con almacenamiento persistente. Evitá el modo privado.'),
+            SizedBox(height: 8),
+            Text('En Configuración, creá un respaldo .nutrikuaa y guardalo en un lugar seguro. Para restaurarlo necesitás la contraseña del respaldo.'),
+          ],
         ),
-      ),
+      ]),
     );
+    return Scaffold(body: Container(
+      decoration: const BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Color(0xffe3f5ee), Color(0xfff7faf9), Color(0xffedf3fa)])),
+      child: SafeArea(child: LayoutBuilder(builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 860 && first;
+        return Center(child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          child: ConstrainedBox(constraints: BoxConstraints(maxWidth: wide ? 960 : 480),
+            child: wide
+              ? Row(children: [Expanded(flex: 4, child: intro), const SizedBox(width: 42),
+                  Expanded(flex: 5, child: form)])
+              : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [intro, const SizedBox(height: 20), form])),
+        ));
+      })),
+    ));
   }
 }
