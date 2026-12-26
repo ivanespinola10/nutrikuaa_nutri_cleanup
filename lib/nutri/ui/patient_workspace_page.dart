@@ -869,15 +869,15 @@ class _PatientWorkspacePageState extends State<PatientWorkspacePage> {
                   title: Text(
                     NutriBuildInfo.isProduction
                         ? 'Privacidad local'
-                        : 'RC: utiliza pacientes ficticios',
+                        : 'Demo de prueba · Solo pacientes ficticios',
                   ),
                   subtitle: Text(
                     NutriBuildInfo.isProduction
                         ? 'Los expedientes se guardan localmente en este dispositivo. '
                               'Protege el acceso al equipo y utiliza backups cifrados.'
                         : 'Los expedientes se guardan localmente. '
-                              'La base activa todavía no tiene protección propia de Nutrikuaa; '
-                              'usa datos ficticios hasta cerrar el gate de seguridad.',
+                              'Guardá un respaldo cifrado fuera del dispositivo. '
+                              'Esta versión sigue en evaluación para uso clínico.',
                   ),
                 ),
               ),
