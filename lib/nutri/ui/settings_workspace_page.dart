@@ -1,3 +1,4 @@
+import '../application/backup_reminder.dart';
 import 'package:flutter/material.dart';
 
 import '../application/backup_file.dart';
@@ -253,7 +254,8 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
           '${_two(now.hour)}${_two(now.minute)}_secure.nutrikuaa';
 
       await saveNutrikuaaBackup(bytes, suggestedName: fileName);
-      _message(_t('Backup generado.'));
+      await BackupReminder.refresh(exported: true);
+      if (mounted) _message(_t('Backup generado. Verificá que el archivo se haya guardado.'));
     }, failureMessage: _t('No se pudo generar el respaldo cifrado.'));
   }
 
@@ -286,7 +288,7 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
         }
       }
 
-      final summary = await _backupService.inspect(bytes);
+      final summary = await _backupService.inspect(bytes, access: widget.access);
       if (!mounted) return;
 
       final confirmed = await showDialog<bool>(
@@ -310,13 +312,18 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
       if (confirmed != true || !mounted) return;
 
       restoreStarted = true;
-      final restored = await _backupService.restoreBackup(bytes);
+      final restored = await _backupService.restoreBackup(bytes, access: widget.access);
       await _loadSettings();
       final settings = await _settingsRepository.load();
       if (!mounted) return;
       NutriI18n.setLanguage(settings.languageCode);
       widget.onDataRestored();
       _message(_restoredMessage(restored));
+    } on BackupPatientLimit catch (e) {
+      if (mounted) {
+        setState(() => _error = 'La copia tiene ${e.active} pacientes activos. Gratis admite ${e.limit}. '
+            'Tus datos siguen intactos. Conservá la copia. Archivá pacientes en el espacio original y exportá otra copia, o restaurá en un espacio Premium.');
+      }
     } catch (_) {
       if (mounted) {
         // If the transaction / post-restore refresh already started, do not
@@ -481,6 +488,13 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
             ),
             const SizedBox(height: 4),
             Text(description),
+            ValueListenableBuilder<bool>(
+              valueListenable: BackupReminder.due,
+              builder: (_, due, child) => due
+                  ? const ListTile(leading: Icon(Icons.backup_outlined),
+                      title: Text('Creá tu respaldo semanal y verificá que se haya descargado.'))
+                  : const SizedBox.shrink(),
+            ),
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               value: _languageCode,

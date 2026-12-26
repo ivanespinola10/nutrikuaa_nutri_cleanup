@@ -381,7 +381,16 @@ async function verifyPersistedCiphertext(page) {
       await verify.getByText(first + ' ' + syntheticLastName, {exact: false}).first().waitFor({timeout: 15000});
     }
     console.log('Offline sign-out cancelled, confirmed, locked, and reopened with all three patients');
-    checkRecovery(6);
+    // Simulate resuming a suspended tab past the deadline while offline.
+    await verify.evaluate(() => {
+      const realNow = Date.now.bind(Date);
+      Date.now = () => realNow() + 16 * 60000;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }).catch(error => { if (!/context was destroyed/.test(error.message)) throw error; });
+    await lockedButton('Ingresar a mi espacio').waitFor({timeout:45000});
+    assert.equal(await verify.getByText(syntheticPatient, {exact:false}).count(), 0);
+    console.log('Idle lock verified offline after simulated suspension');
+    checkRecovery(7);
     await recoveryContext.close();
     assert.equal(external.length, 0, 'Unexpected external request during full offline workflow: ' + external.join(', '));
   } catch (error) {

@@ -10,7 +10,7 @@ import 'package:web/web.dart' as web;
 external JSPromise<JSBoolean> _acquireVaultLock();
 
 const _clinicalQaLogs = bool.fromEnvironment('NUTRI_CLINICAL_QA_LOGS');
-void _qa(String phase) { if (_clinicalQaLogs) print('NUTRI_QA sqlite $phase'); }
+void _qa(String phase) { if (_clinicalQaLogs && Uri.base.host == "127.0.0.1") print('NUTRI_QA sqlite $phase'); }
 
 const _vaultName = 'nutrikuaa_clinical_v1.db';
 final _cipherOptions = SqfliteFfiWebOptions(

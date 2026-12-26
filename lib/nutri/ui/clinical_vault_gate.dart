@@ -11,7 +11,7 @@ import 'storage_persistence_stub.dart'
     if (dart.library.js_interop) 'storage_persistence_web.dart';
 
 const _clinicalQaLogs = bool.fromEnvironment('NUTRI_CLINICAL_QA_LOGS');
-void _qa(String phase) { if (_clinicalQaLogs) debugPrint('NUTRI_QA vault $phase'); }
+void _qa(String phase) { if (_clinicalQaLogs && Uri.base.host == "127.0.0.1") debugPrint('NUTRI_QA vault $phase'); }
 
 class ClinicalVaultGate extends StatefulWidget {
   const ClinicalVaultGate({super.key});
@@ -102,9 +102,9 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
         scrollable: true,
         title: const Text('¿Olvidaste tu contraseña?'),
         content: Text(
-          'La contraseña local no se puede recuperar. El espacio actual seguirá cifrado y solo podrás abrirlo con su contraseña original. No borres los datos del sitio.\\n\\n'
+          'No podemos recuperar la contraseña. No borres los datos del navegador. Tu espacio actual seguirá cifrado y podrás volver a él si recordás la contraseña.\\n\\n'
           '${_hasNext ? "Pasá al espacio siguiente hasta llegar al último para crear uno nuevo." : "Podés empezar de cero en un espacio vacío con una contraseña nueva."}\\n\\n'
-          '¿Tenés un respaldo .nutrikuaa? En el espacio nuevo, entrá en Configuración y elegí Restaurar backup. Necesitarás la contraseña del respaldo.',
+          'Para recuperar datos de una copia, creá otro espacio y elegí Configuración → Restaurar backup. Seleccioná tu archivo .nutrikuaa e ingresá la contraseña del respaldo. Solo recuperarás lo guardado en esa copia. Sin respaldo, el nuevo espacio estará vacío.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false),
@@ -178,7 +178,7 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
     if (password.length < 12 || password.length > 256 ||
         (!_exists && password != _confirmation.text)) {
       _qa('input-rejected');
-      setState(() => _error = 'Utiliza entre 12 y 256 caracteres y confirma la contraseña al crear la base.');
+      setState(() => _error = 'Usá entre 12 y 256 caracteres. Si estás creando tu espacio, ambas contraseñas deben coincidir.');
       return;
     }
     setState(() { _busy = true; _error = null; });
@@ -194,7 +194,10 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
       NutriI18n.setLanguage(settings.languageCode);
       _password.clear();
       _confirmation.clear();
-      if (mounted) setState(() => _unlocked = true);
+      if (mounted) {
+        startIdleLock();
+        setState(() => _unlocked = true);
+      }
     } catch (error) {
       // Never log exception messages: database failures may contain SQL or keys.
       _qa('$phase-failed (${error.runtimeType})');
@@ -359,7 +362,7 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
               label: const Text('Pedir al navegador que conserve mis datos'),
             )),
         ],
-        const Text('Guardá un respaldo cifrado fuera del navegador.'),
+        const Text('Guardá un respaldo cifrado fuera del navegador. El espacio se bloquea tras 15 minutos sin interacción. Los cambios sin guardar se pierden.'),
         const ExpansionTile(
           tilePadding: EdgeInsets.zero,
           childrenPadding: EdgeInsets.only(bottom: 8),

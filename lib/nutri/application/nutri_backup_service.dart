@@ -6,6 +6,13 @@ import 'package:cryptography/cryptography.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../data/nutri_database.dart';
+import 'commercial_access.dart';
+
+class BackupPatientLimit implements Exception {
+  final int active;
+  final int limit;
+  const BackupPatientLimit(this.active, this.limit);
+}
 
 class BackupResult {
   final int patientCount;
@@ -230,9 +237,24 @@ class NutriBackupService {
     }
   }
 
-  Future<BackupResult> inspect(Uint8List bytes) async {
+  static void checkPatients(Iterable<Object?> rows, CommercialAccess access) {
+    var active = 0;
+    for (final row in rows) {
+      if (row is! Map) throw const FormatException('Invalid patient row');
+      final status = row.containsKey('is_active') ? row['is_active'] : 1;
+      if (status is! int || (status != 0 && status != 1)) {
+        throw const FormatException('Invalid patient status');
+      }
+      if (status == 1) active++;
+    }
+    final limit = access.maxActivePatients;
+    if (limit != null && active > limit) throw BackupPatientLimit(active, limit);
+  }
+
+  Future<BackupResult> inspect(Uint8List bytes, {CommercialAccess access = const CommercialAccess.free()}) async {
     final payload = _decodePayload(bytes);
     final tables = _tablesMap(payload);
+    checkPatients(_rows(tables, 'patients'), access);
 
     return BackupResult(
       patientCount: _rows(tables, 'patients').length,
@@ -242,9 +264,10 @@ class NutriBackupService {
     );
   }
 
-  Future<BackupResult> restoreBackup(Uint8List bytes) async {
+  Future<BackupResult> restoreBackup(Uint8List bytes, {CommercialAccess access = const CommercialAccess.free()}) async {
     final payload = _decodePayload(bytes);
     final tables = _tablesMap(payload);
+    checkPatients(_rows(tables, 'patients'), access);
 
     final schemaVersion = payload['database_version'];
     if (schemaVersion is num &&

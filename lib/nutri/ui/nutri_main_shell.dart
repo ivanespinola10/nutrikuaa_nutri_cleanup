@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../application/backup_reminder.dart';
 import 'package:flutter/material.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,6 +37,14 @@ class NutriMainShell extends StatefulWidget {
 }
 
 class _NutriMainShellState extends State<NutriMainShell> {
+  Timer? _reminder;
+
+  @override
+  void dispose() {
+    _reminder?.cancel();
+    super.dispose();
+  }
+
   int _index = 0;
   int _plannerRefreshToken = 0;
   int _patientRefreshToken = 0;
@@ -53,6 +63,8 @@ class _NutriMainShellState extends State<NutriMainShell> {
     final requested = widget.initialIndex;
     _index = requested < 0 ? 0 : requested > 5 ? 5 : requested;
     _loadFoodCatalogMode();
+    BackupReminder.refresh();
+    _reminder = Timer.periodic(const Duration(hours: 1), (_) => BackupReminder.refresh());
     WidgetsBinding.instance.addPostFrameCallback((_) => _welcome());
   }
 
@@ -207,6 +219,18 @@ class _NutriMainShellState extends State<NutriMainShell> {
         '${NutriBuildInfo.premiumPreview ? "Premium · " : ""}${tr("Solo datos ficticios", "Test data only", "Apenas dados fictícios")}',
         style: Theme.of(context).textTheme.bodyMedium, maxLines: 2),
       actions: [
+        ValueListenableBuilder<bool>(
+          valueListenable: BackupReminder.due,
+          builder: (_, due, child) {
+            if (!due) return const SizedBox.shrink();
+            final label = tr('Crear respaldo', 'Create backup', 'Criar backup');
+            return compact
+                ? IconButton(tooltip: label, icon: const Icon(Icons.backup_outlined),
+                    onPressed: () => _selectPage(5))
+                : TextButton.icon(onPressed: () => _selectPage(5),
+                    icon: const Icon(Icons.backup_outlined), label: Text(label));
+          },
+        ),
         if (compact) ...[
           IconButton(tooltip: guide, onPressed: _guide, icon: const Icon(Icons.help_outline)),
           IconButton(tooltip: feedback, onPressed: () => showNutriFeedback(context), icon: const Icon(Icons.feedback_outlined)),
