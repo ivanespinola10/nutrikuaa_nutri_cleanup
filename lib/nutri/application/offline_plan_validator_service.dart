@@ -79,7 +79,7 @@ class OfflinePlanValidatorService {
       _nutrientCheck(
         id: 'energy',
         title: 'Energía',
-        actual: totals.value(NutrientCodes.energyKcal),
+        actual: totals.completeValue(NutrientCodes.energyKcal),
         target: targetKcal,
         unit: 'kcal',
         passTolerance: 0.10,
@@ -92,7 +92,7 @@ class OfflinePlanValidatorService {
         _nutrientCheck(
           id: 'protein',
           title: 'Proteína',
-          actual: totals.value(NutrientCodes.protein),
+          actual: totals.completeValue(NutrientCodes.protein),
           target: targetProtein,
           unit: 'g',
           passTolerance: 0.15,
@@ -107,7 +107,7 @@ class OfflinePlanValidatorService {
         _nutrientCheck(
           id: 'carbohydrate',
           title: 'Carbohidratos',
-          actual: totals.value(NutrientCodes.carbohydrate),
+          actual: totals.completeValue(NutrientCodes.carbohydrate),
           target: targetCarbs,
           unit: 'g',
           passTolerance: 0.15,
@@ -122,7 +122,7 @@ class OfflinePlanValidatorService {
         _nutrientCheck(
           id: 'fat',
           title: 'Grasas',
-          actual: totals.value(NutrientCodes.fat),
+          actual: totals.completeValue(NutrientCodes.fat),
           target: targetFat,
           unit: 'g',
           passTolerance: 0.15,
@@ -180,10 +180,13 @@ class OfflinePlanValidatorService {
     final missingEnergy = draft.meals
         .expand((meal) => meal.items)
         .where(
-          (item) =>
-              (item.food.nutrient(NutrientCodes.energyKcal)?.valuePer100g ??
-                  0) <=
-              0,
+          (item) {
+            final energy = item.food.nutrient(NutrientCodes.energyKcal);
+            return energy == null ||
+                !energy.valuePer100g.isFinite ||
+                energy.valuePer100g < 0 ||
+                energy.unit != NutrientUnit.kilocalorie;
+          },
         )
         .map((item) => item.food.name)
         .toSet();
@@ -231,7 +234,7 @@ class OfflinePlanValidatorService {
   static PlanValidationCheck _nutrientCheck({
     required String id,
     required String title,
-    required double actual,
+    required double? actual,
     required double target,
     required String unit,
     required double passTolerance,
@@ -243,6 +246,15 @@ class OfflinePlanValidatorService {
         title: title,
         detail: 'Sin meta válida para comparar.',
         severity: PlanValidationSeverity.warning,
+      );
+    }
+
+    if (actual == null || !actual.isFinite) {
+      return PlanValidationCheck(
+        id: id,
+        title: title,
+        detail: 'N/D: composición incompleta. Revisa las fichas antes de aplicar.',
+        severity: PlanValidationSeverity.blocking,
       );
     }
 

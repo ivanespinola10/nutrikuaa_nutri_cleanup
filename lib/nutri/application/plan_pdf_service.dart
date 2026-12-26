@@ -11,6 +11,7 @@ import '../domain/meal_plan.dart';
 import '../domain/nutrition/nutrient.dart';
 import '../domain/patient.dart';
 import '../domain/professional_profile.dart';
+import 'commercial_access.dart';
 import 'meal_plan_service.dart';
 import 'nutrition_calculator.dart';
 import 'patient_document_text.dart';
@@ -43,6 +44,7 @@ class PlanPdfService {
     bool includeNutritionSummary = true,
     bool includeRecipeInstructions = true,
     AppSettings settings = const AppSettings(),
+    CommercialAccess access = const CommercialAccess.free(),
   }) async {
     final details = await plans.getById(planId);
     if (details == null) {
@@ -82,7 +84,9 @@ class PlanPdfService {
       creator: 'Nutrikuaa Nutri',
     );
 
-    final logo = logoBytes == null ? null : pw.MemoryImage(logoBytes);
+    final logo = access.canCustomizeDocuments && logoBytes != null
+        ? pw.MemoryImage(logoBytes)
+        : null;
     final primary = PdfColors.teal700;
     final soft = PdfColors.teal50;
     final border = PdfColors.grey300;
@@ -97,7 +101,12 @@ class PlanPdfService {
           primary: primary,
           labels: labels,
         ),
-        footer: (context) => _footer(context, profile: profile, labels: labels),
+        footer: (context) => _footer(
+          context,
+          profile: profile,
+          labels: labels,
+          access: access,
+        ),
         build: (context) => [
           pw.SizedBox(height: 10),
           _patientCard(
@@ -406,6 +415,7 @@ class PlanPdfService {
     pw.Context context, {
     required ProfessionalProfile profile,
     required _PdfLabels labels,
+    required CommercialAccess access,
   }) {
     final contact = [
       if (profile.phone != null && profile.phone!.trim().isNotEmpty)
@@ -413,6 +423,12 @@ class PlanPdfService {
       if (profile.email != null && profile.email!.trim().isNotEmpty)
         profile.email!.trim(),
     ].join(' - ');
+
+    final footerText = access.isPremium
+        ? (profile.footerText?.trim().isNotEmpty == true
+              ? profile.footerText!.trim()
+              : contact)
+        : labels.freeVersionNotice;
 
     return pw.Container(
       padding: const pw.EdgeInsets.only(top: 8),
@@ -425,9 +441,7 @@ class PlanPdfService {
         children: [
           pw.Expanded(
             child: pw.Text(
-              profile.footerText?.trim().isNotEmpty == true
-                  ? profile.footerText!.trim()
-                  : contact,
+              footerText,
               style: const pw.TextStyle(
                 fontSize: 7.5,
                 color: PdfColors.grey600,
@@ -598,14 +612,18 @@ class PlanPdfService {
                   ),
                 ),
                 if (includeNutritionSummary)
-                  pw.Text(
-                    '${_number(totals.value(NutrientCodes.energyKcal))} kcal'
-                    ' | P ${_number(totals.value(NutrientCodes.protein))} g'
-                    ' | C ${_number(totals.value(NutrientCodes.carbohydrate))} g'
-                    ' | G ${_number(totals.value(NutrientCodes.fat))} g',
-                    style: const pw.TextStyle(
-                      fontSize: 7.5,
-                      color: PdfColors.grey700,
+                  pw.Expanded(
+                    flex: 3,
+                    child: pw.Text(
+                      '${totals.displayAmount(NutrientCodes.energyKcal, 'kcal', partialLabel: labels.partial)}'
+                      ' | P ${totals.displayAmount(NutrientCodes.protein, 'g', partialLabel: labels.partial)}'
+                      ' | C ${totals.displayAmount(NutrientCodes.carbohydrate, 'g', partialLabel: labels.partial)}'
+                      ' | G ${totals.displayAmount(NutrientCodes.fat, 'g', partialLabel: labels.partial)}',
+                      textAlign: pw.TextAlign.right,
+                      style: const pw.TextStyle(
+                        fontSize: 7.5,
+                        color: PdfColors.grey700,
+                      ),
                     ),
                   ),
               ],
@@ -907,6 +925,8 @@ class _PdfLabels {
     pt: 'Dias pendentes de planejamento',
   );
 
+  String get partial => _t(es: 'parcial', en: 'partial', pt: 'parcial');
+
   String get servings =>
       _t(es: 'porción(es)', en: 'serving(s)', pt: 'porção(ões)');
 
@@ -914,6 +934,12 @@ class _PdfLabels {
     es: 'Documento preparado con Nutrikuaa Nutri. La indicación final corresponde al profesional responsable.',
     en: 'Document prepared with Nutrikuaa Nutri. Final guidance remains the responsibility of the professional.',
     pt: 'Documento preparado com Nutrikuaa Nutri. A orientação final é de responsabilidade do profissional.',
+  );
+
+  String get freeVersionNotice => _t(
+    es: 'Generado con Nutrikuaa Nutri - Versión Gratuita',
+    en: 'Generated with Nutrikuaa Nutri - Free Version',
+    pt: 'Gerado com Nutrikuaa Nutri - Versão Gratuita',
   );
 
   String get page => _t(es: 'Página', en: 'Page', pt: 'Página');

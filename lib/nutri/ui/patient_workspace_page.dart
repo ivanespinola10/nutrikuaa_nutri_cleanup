@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../localization/nutri_i18n.dart';
 
+import '../application/commercial_access.dart';
 import '../application/meal_plan_service.dart';
 import '../config/app_build_info.dart';
 import '../data/app_settings_repository.dart';
@@ -14,11 +15,13 @@ import '../domain/patient.dart';
 class PatientWorkspacePage extends StatefulWidget {
   final int refreshToken;
   final ValueChanged<int>? onPlanForPatient;
+  final CommercialAccess access;
 
   const PatientWorkspacePage({
     super.key,
     this.refreshToken = 0,
     this.onPlanForPatient,
+    this.access = const CommercialAccess.free(),
   });
 
   @override
@@ -373,6 +376,11 @@ class _PatientWorkspacePageState extends State<PatientWorkspacePage> {
   }
 
   Future<void> _savePatient() async {
+    if (!_canSaveActivePatient()) {
+      _showFreePatientLimit();
+      return;
+    }
+
     final first = _firstName.text.trim();
     if (first.isEmpty) {
       _message(NutriI18n.t('El nombre es obligatorio.'));
@@ -460,6 +468,48 @@ class _PatientWorkspacePageState extends State<PatientWorkspacePage> {
             : NutriI18n.t('Paciente actualizado.'),
       );
     });
+  }
+
+  bool _canSaveActivePatient() {
+    if (!_isActive) return true;
+
+    Patient? current;
+    final currentId = _selectedPatientId;
+    if (currentId != null) {
+      for (final patient in _patientList) {
+        if (patient.id == currentId) {
+          current = patient;
+          break;
+        }
+      }
+    }
+
+    if (current?.isActive == true) {
+      return true;
+    }
+
+    final activeCount = _patientList.where((patient) => patient.isActive).length;
+    return widget.access.canActivateAdditionalPatient(activeCount);
+  }
+
+  void _showFreePatientLimit() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Límite de la versión gratuita'),
+        content: const Text(
+          'Nutrikuaa Nutri Gratis permite hasta 3 pacientes activos. '
+          'Puedes archivar un paciente sin eliminar sus datos o activar '
+          'Premium para trabajar con pacientes activos ilimitados.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Entendido'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _saveTargets(int patientId) async {
@@ -819,15 +869,15 @@ class _PatientWorkspacePageState extends State<PatientWorkspacePage> {
                   title: Text(
                     NutriBuildInfo.isProduction
                         ? 'Privacidad local'
-                        : 'RC: utiliza pacientes ficticios',
+                        : 'Demo de prueba · Solo pacientes ficticios',
                   ),
                   subtitle: Text(
                     NutriBuildInfo.isProduction
                         ? 'Los expedientes se guardan localmente en este dispositivo. '
                               'Protege el acceso al equipo y utiliza backups cifrados.'
                         : 'Los expedientes se guardan localmente. '
-                              'La base activa todavía no tiene protección propia de Nutrikuaa; '
-                              'usa datos ficticios hasta cerrar el gate de seguridad.',
+                              'Guardá un respaldo cifrado fuera del dispositivo. '
+                              'Esta versión sigue en evaluación para uso clínico.',
                   ),
                 ),
               ),
@@ -1533,7 +1583,7 @@ class _PatientWorkspacePageState extends State<PatientWorkspacePage> {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.calendar_view_week_outlined),
                   title: Text(plan.name),
-                  subtitle: Text(end == null ? start : '$start → $end'),
+                  subtitle: Text(end == null ? start : '$start - $end'),
                 );
               }),
           ],

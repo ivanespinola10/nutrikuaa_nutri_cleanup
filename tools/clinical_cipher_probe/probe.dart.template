@@ -1,0 +1,101 @@
+import 'dart:convert';
+import 'package:sqflite_common/sqlite_api.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
+import 'package:web/web.dart' as web;
+
+// Synthetic test fixtures only. Never use this test password in the product.
+const marker = 'NUTRI_SYNTHETIC_PATIENT_7A9F2C';
+const password = 'synthetic-test-only-7h2m5';
+const wrongPassword = 'synthetic-wrong-key';
+final options = SqfliteFfiWebOptions(
+  sqlite3WasmUri: Uri.parse('sqlite3mc.wasm'),
+  sharedWorkerUri: Uri.parse('sqflite_sw.js?wasm=sqlite3mc'),
+);
+final encryptedFactory = createDatabaseFactoryFfiWeb(options: options);
+final encryptedPath = sqfliteFfiWebEncryptedDatabasePath(
+  'cipher_probe.db', options: options,
+);
+
+void check(bool condition, String message) {
+  if (!condition) throw StateError(message);
+}
+
+Future<Database> openEncrypted(String key) => encryptedFactory.openDatabase(
+  encryptedPath,
+  options: OpenDatabaseOptions(
+    onConfigure: (db) async {
+      await db.execute("PRAGMA key = '$key'");
+      check((await db.rawQuery('PRAGMA cipher')).isNotEmpty, 'cipher unavailable');
+    },
+  ),
+);
+
+Future<void> checkPlainCatalog() async {
+  final catalog = await databaseFactoryFfiWeb.openDatabase('public_probe_catalog.db');
+  try {
+    await catalog.execute('CREATE TABLE IF NOT EXISTS foods (name TEXT)');
+    await catalog.delete('foods');
+    await catalog.insert('foods', {'name': 'USDA test food'});
+    check((await catalog.query('foods')).single['name'] == 'USDA test food',
+        'plain catalog query failed');
+  } finally {
+    await catalog.close();
+  }
+}
+
+Future<void> checkCipherBytes() async {
+  final bytes = await encryptedFactory.readDatabaseBytes(encryptedPath);
+  check(bytes.length > 100, 'empty database');
+  final contents = latin1.decode(bytes);
+  check(!contents.startsWith('SQLite format 3'), 'plaintext SQLite header');
+  check(!contents.contains(marker), 'plaintext clinical fixture');
+}
+
+Future<void> main() async {
+  try {
+    final phase = Uri.base.queryParameters['phase'];
+    if (phase == 'create') {
+      await checkPlainCatalog();
+      final db = await openEncrypted(password);
+      try {
+        await db.execute('CREATE TABLE records (name TEXT)');
+        await db.insert('records', {'name': marker});
+        check((await db.query('records')).single['name'] == marker,
+            'initial read failed');
+      } finally {
+        await db.close();
+      }
+      await checkCipherBytes();
+    } else if (phase == 'wrong') {
+      Database? db;
+      var denied = false;
+      try {
+        db = await openEncrypted(wrongPassword);
+        await db.query('records');
+      } catch (_) {
+        denied = true;
+      } finally {
+        await db?.close();
+      }
+      check(denied, 'wrong password unexpectedly opened records');
+      await checkCipherBytes();
+    } else if (phase == 'reopen') {
+      await checkPlainCatalog();
+      final db = await openEncrypted(password);
+      try {
+        check((await db.query('records')).single['name'] == marker,
+            'encrypted record lost after reopening');
+        check((await db.rawQuery('PRAGMA integrity_check')).single.values.first == 'ok',
+            'encrypted integrity check failed');
+      } finally {
+        await db.close();
+      }
+      await checkCipherBytes();
+    } else {
+      throw StateError('Unknown phase');
+    }
+    web.document.body!.textContent = 'PASS:$phase';
+  } catch (error) {
+    web.document.body!.textContent = 'FAIL:$error';
+  }
+}

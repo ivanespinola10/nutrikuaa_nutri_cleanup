@@ -46,6 +46,7 @@ app.*.map.json
 
 # Generated SQLite Web runtime
 web/sqlite3.wasm
+web/sqlite3mc.wasm
 web/sqflite_sw.js
 
 # Per-project tester configuration; template is committed.
@@ -53,3 +54,9 @@ tester_firebase.local.json
 
 # Firebase CLI local cache
 .firebase/
+
+# Firebase Functions local dependencies and secrets
+functions/node_modules/
+functions/.env
+functions/.env.*
+functions/.secret.local

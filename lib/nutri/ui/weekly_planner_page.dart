@@ -10,8 +10,10 @@ import '../application/meal_plan_service.dart';
 import '../application/offline_plan_assistant_service.dart';
 import '../application/patient_document_text.dart';
 import '../application/plan_nutrition_service.dart';
+import '../application/nutrition_calculator.dart';
 import '../application/portion_converter.dart';
 import '../application/recipe_service.dart';
+import '../application/recipe_nutrition_service.dart';
 import '../application/shopping_list_service.dart';
 import '../application/unified_food_search_service.dart';
 import '../data/nutri_database.dart';
@@ -23,6 +25,8 @@ import '../domain/nutrition/nutrient.dart';
 import '../domain/patient.dart';
 import '../domain/recipe.dart';
 import 'food_source_selector.dart';
+import 'nutri_guide.dart';
+import 'planner_week_picker.dart';
 import 'offline_plan_assistant_sheet.dart';
 
 class WeeklyPlannerPage extends StatefulWidget {
@@ -74,6 +78,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
   final UnifiedFoodSearchService _foodSearch = UnifiedFoodSearchService();
   final FoodPlacementService _placement = FoodPlacementService();
   final RecipeService _recipes = RecipeService();
+  final RecipeNutritionService _recipeNutrition = RecipeNutritionService();
   final NutriDatabase _database = NutriDatabase.instance;
 
   final _query = TextEditingController();
@@ -102,6 +107,12 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
   List<FoodPortion> _portionOptions = const [];
   FoodPortion? _selectedPortion;
   Recipe? _selectedRecipe;
+  RecipeNutritionSummary? _selectedRecipeNutrition;
+  bool _recipePreviewFailed = false;
+  int _searchGeneration = 0;
+  int _recipeChoiceGeneration = 0;
+  int _visibleRecipeCount = 8;
+  bool _searching = false;
   bool _recipeMode = false;
   bool _usePortion = false;
   bool _loading = true;
@@ -276,13 +287,34 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
       return;
     }
 
+    final monday = await showDialog<DateTime>(
+      context: context,
+      builder: (_) => PlannerWeekPicker(
+        initialDate: _details?.plan.startDate ?? DateTime.now(),
+        existing: {
+          for (final plan in _patientPlans)
+            if (plan.startDate != null) weekMonday(plan.startDate!),
+        },
+      ),
+    );
+    if (monday == null || !mounted || _selectedPatientId != patientId || _busy) return;
     await _execute(() async {
-      final now = DateTime.now();
-      final day = DateTime(now.year, now.month, now.day);
-      final monday = day.subtract(Duration(days: day.weekday - 1));
-      final sunday = monday.add(const Duration(days: 6));
+      final current = await _plans.listForPatient(patientId);
+      if (!mounted || _selectedPatientId != patientId) return;
+      for (final plan in current) {
+        final start = plan.startDate;
+        if (start == null || weekMonday(start) != monday || plan.id == null) continue;
+        setState(() {
+          _patientPlans = current;
+          _selectedDay = 0;
+          _selectedMealName = _mealNames.first;
+        });
+        await _loadPlan(plan.id!);
+        return;
+      }
+      final sunday = weekOffset(monday, 6);
       final name =
-          'Semana ${_two(monday.day)}/${_two(monday.month)}/${monday.year}';
+          '${NutriI18n.t('Semana')} ${_two(monday.day)}/${_two(monday.month)}/${monday.year}';
 
       final planId = await _plans.createPlan(
         MealPlan(
@@ -317,29 +349,86 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
     });
   }
 
+  void _clearComposerSelection() {
+    _recipeChoiceGeneration++;
+    _selectedRecipe = null;
+    _selectedRecipeNutrition = null;
+    _recipePreviewFailed = false;
+    _selectedFood = null;
+    _portionOptions = const [];
+    _selectedPortion = null;
+    _usePortion = false;
+  }
+
+  void _queryChanged(String _) {
+    setState(() {
+      _searchGeneration++;
+      _searching = false;
+      _clearComposerSelection();
+      _recipeResults = const [];
+      _foodResults = const FoodSearchResults(professional: [], official: []);
+    });
+  }
+
   Future<void> _search() async {
     final query = _query.text.trim();
-
-    if (_recipeMode) {
-      final recipes = await _recipes.search(query);
-      if (!mounted) return;
-      setState(() => _recipeResults = recipes);
-      return;
+    final recipeMode = _recipeMode;
+    final request = ++_searchGeneration;
+    setState(() {
+      _searching = true;
+      _clearComposerSelection();
+      _recipeResults = const [];
+      _foodResults = const FoodSearchResults(professional: [], official: []);
+      _visibleRecipeCount = 8;
+    });
+    try {
+      if (recipeMode) {
+        final recipes = await _recipes.search(query, limit: null);
+        if (!mounted || request != _searchGeneration) return;
+        setState(() => _recipeResults = recipes);
+      } else {
+        final foods = await _foodSearch.search(
+          query,
+          professionalLimit: 20,
+          officialLimit: 20,
+          catalogMode: _effectiveFoodCatalogMode,
+        );
+        if (!mounted || request != _searchGeneration) return;
+        setState(() => _foodResults = foods);
+      }
+    } catch (error) {
+      if (mounted && request == _searchGeneration) {
+        setState(() => _error = error.toString());
+      }
+    } finally {
+      if (mounted && request == _searchGeneration) {
+        setState(() => _searching = false);
+      }
     }
+  }
 
-    final foods = await _foodSearch.search(
-      query,
-      professionalLimit: 20,
-      officialLimit: 20,
-      catalogMode: _effectiveFoodCatalogMode,
-    );
-    if (!mounted) return;
-    setState(() => _foodResults = foods);
+  Future<void> _chooseRecipe(Recipe recipe) async {
+    if (_busy || _searching || recipe.id == null) return;
+    final request = ++_recipeChoiceGeneration;
+    setState(() {
+      _selectedRecipe = recipe;
+      _selectedRecipeNutrition = null;
+      _recipePreviewFailed = false;
+    });
+    try {
+      final summary = await _recipeNutrition.calculate(recipe.id!);
+      if (!mounted || request != _recipeChoiceGeneration) return;
+      setState(() => _selectedRecipeNutrition = summary);
+    } catch (_) {
+      if (!mounted || request != _recipeChoiceGeneration) return;
+      setState(() => _recipePreviewFailed = true);
+    }
   }
 
   List<FoodPortion> get _availablePortions => _portionOptions;
 
   void _selectFood(Food food) {
+    if (_busy || _searching) return;
     final portions = <FoodPortion>[...food.portions];
     if (portions.isEmpty &&
         food.householdMeasure != null &&
@@ -379,61 +468,72 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
     );
   }
 
+  double get _requestedRecipeServings =>
+      double.tryParse(_servings.text.replaceAll(',', '.')) ?? 0;
+
   Future<void> _addSelected() async {
+    if (_busy || _searching) return;
     final planId = _selectedPlanId;
     if (planId == null) {
       _message(NutriI18n.t('Crea una semana primero.'));
       return;
     }
 
+    final recipeMode = _recipeMode;
+    final recipe = _selectedRecipe;
+    final food = _selectedFood;
+    final servings = _requestedRecipeServings;
+    final grams = recipeMode ? 0.0 : _selectedFoodGrams();
+    final day = _selectedDay;
+    final mealName = _selectedMealName;
+    final portionNote = _usePortion && _selectedPortion != null
+        ? '${_portionAmount.text.trim()} × ${_selectedPortion!.measure ?? 'porción'}'
+        : null;
+    if (recipeMode) {
+      if (recipe == null || _selectedRecipeNutrition == null) {
+        _message(NutriI18n.t('Selecciona una receta.'));
+        return;
+      }
+      if (!servings.isFinite || servings <= 0) {
+        _message(NutriI18n.t('Las porciones deben ser mayores que cero.'));
+        return;
+      }
+    } else {
+      if (food == null) {
+        _message(NutriI18n.t('Selecciona un alimento.'));
+        return;
+      }
+      if (!grams.isFinite || grams <= 0) {
+        _message(NutriI18n.t('Los gramos deben ser mayores que cero.'));
+        return;
+      }
+    }
+
     await _execute(() async {
       final mealId = await _plans.getOrCreateMeal(
         planId: planId,
-        dayIndex: _selectedDay,
-        name: _selectedMealName,
-        sortOrder: _mealNames.indexOf(_selectedMealName),
+        dayIndex: day,
+        name: mealName,
+        sortOrder: _mealNames.indexOf(mealName),
       );
-      if (_recipeMode) {
-        final recipe = _selectedRecipe;
-        if (recipe == null) {
-          _message(NutriI18n.t('Selecciona una receta.'));
-          return;
-        }
-        final servings =
-            double.tryParse(_servings.text.replaceAll(',', '.')) ?? 0;
-        if (servings <= 0) {
-          _message(NutriI18n.t('Las porciones deben ser mayores que cero.'));
-          return;
-        }
+      if (recipeMode) {
         await _plans.addRecipe(
           mealId: mealId,
-          recipeId: recipe.id!,
+          recipeId: recipe!.id!,
           servings: servings,
         );
       } else {
-        final food = _selectedFood;
-        if (food == null) {
-          _message(NutriI18n.t('Selecciona un alimento.'));
-          return;
-        }
-        final grams = _selectedFoodGrams();
-        if (grams <= 0) {
-          _message(NutriI18n.t('Los gramos deben ser mayores que cero.'));
-          return;
-        }
-        final portionNote = _usePortion && _selectedPortion != null
-            ? '${_portionAmount.text.trim()} × ${_selectedPortion!.measure ?? 'porción'}'
-            : null;
-
         await _placement.addSelectedFoodToMeal(
           mealId: mealId,
-          selectedFood: food,
+          selectedFood: food!,
           quantityGrams: grams,
           notes: portionNote,
         );
       }
 
-      await _loadPlan(planId);
+      if (!mounted) return;
+      if (_selectedPlanId == planId) await _loadPlan(planId);
+      if (!mounted) return;
       await _search();
       _message(_addedMessage());
     });
@@ -593,7 +693,26 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
       ),
     );
 
-    if (targetDay == null) return;
+    if (targetDay == null || !mounted || _selectedPlanId != planId) return;
+    final sourceDay = _selectedDay;
+    final tr = guideText;
+    if (_details?.meals.any((m) => m.meal.dayIndex == targetDay && m.items.isNotEmpty) == true) {
+      final day = _dayLabel(targetDay);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(tr('¿Reemplazar las comidas?', 'Replace meals?', 'Substituir refeições?')),
+          content: Text(tr('Se reemplazará el contenido de $day, incluso las comidas que queden vacías.',
+              'This replaces the contents of $day, including meals that will become empty.',
+              'O conteúdo de $day será substituído, inclusive refeições que ficarão vazias.')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(NutriI18n.t('Cancelar'))),
+            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(tr('Reemplazar', 'Replace', 'Substituir'))),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted || _selectedPlanId != planId || _selectedDay != sourceDay) return;
+    }
 
     await _execute(() async {
       await _plans.copyDay(
@@ -1063,7 +1182,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
             ),
             const SizedBox(height: 4),
             Text(
-              NutriI18n.format('Días planificados: {count} de 7', {
+              NutriI18n.format('Días con comidas: {count} de 7', {
                 'count': plannedDays.length,
               }),
             ),
@@ -1073,8 +1192,8 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
               child: Row(
                 children: List.generate(7, (index) {
                   final totals = summary?.totalsForDay(index);
-                  final kcal = totals?.value(NutrientCodes.energyKcal) ?? 0;
-                  final protein = totals?.value(NutrientCodes.protein) ?? 0;
+                  final kcal = totals?.displayAmount(NutrientCodes.energyKcal, 'kcal', decimals: 0, partialLabel: NutriI18n.t('parcial')) ?? 'N/D';
+                  final protein = totals?.displayAmount(NutrientCodes.protein, 'g', partialLabel: NutriI18n.t('parcial')) ?? 'N/D';
                   final selected = index == _selectedDay;
                   final hasContent = plannedDays.contains(index);
 
@@ -1105,8 +1224,8 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
                             ),
                             const SizedBox(height: 6),
                             if (hasContent) ...[
-                              Text('${kcal.toStringAsFixed(0)} kcal'),
-                              Text('P ${protein.toStringAsFixed(1)} g'),
+                              Text(kcal),
+                              Text('P $protein'),
                             ] else
                               Text(NutriI18n.t('Pendiente')),
                           ],
@@ -1125,8 +1244,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
 
   Widget _daySelector() {
     final totals = _summary?.totalsForDay(_selectedDay);
-    final kcal = totals?.value(NutrientCodes.energyKcal) ?? 0;
-    final protein = totals?.value(NutrientCodes.protein) ?? 0;
+    // The card displays known subtotals but compares only complete values.
     final kcalTarget = _target(NutrientCodes.energyKcal);
     final proteinTarget = _target(NutrientCodes.protein);
 
@@ -1162,17 +1280,19 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
               spacing: 12,
               runSpacing: 8,
               children: [
-                _miniMetric('Energía', kcal, 'kcal', kcalTarget),
-                _miniMetric('Proteína', protein, 'g', proteinTarget),
+                _miniMetric('Energía', totals, NutrientCodes.energyKcal, 'kcal', kcalTarget),
+                _miniMetric('Proteína', totals, NutrientCodes.protein, 'g', proteinTarget),
                 _miniMetric(
                   'Carbohidratos',
-                  totals?.value(NutrientCodes.carbohydrate) ?? 0,
+                  totals,
+                  NutrientCodes.carbohydrate,
                   'g',
                   0,
                 ),
                 _miniMetric(
                   'Grasas',
-                  totals?.value(NutrientCodes.fat) ?? 0,
+                  totals,
+                  NutrientCodes.fat,
                   'g',
                   0,
                 ),
@@ -1202,10 +1322,11 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
                 ChoiceChip(
                   label: Text(NutriI18n.t('Alimentos')),
                   selected: !_recipeMode,
-                  onSelected: (_) {
+                  onSelected: _busy ? null : (_) {
+                    if (!_recipeMode) return;
                     setState(() {
                       _recipeMode = false;
-                      _selectedRecipe = null;
+                      _query.clear();
                     });
                     _search();
                   },
@@ -1213,13 +1334,11 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
                 ChoiceChip(
                   label: Text(NutriI18n.t('Recetas')),
                   selected: _recipeMode,
-                  onSelected: (_) {
+                  onSelected: _busy ? null : (_) {
+                    if (_recipeMode) return;
                     setState(() {
                       _recipeMode = true;
-                      _selectedFood = null;
-                      _portionOptions = const [];
-                      _selectedPortion = null;
-                      _usePortion = false;
+                      _query.clear();
                     });
                     _search();
                   },
@@ -1240,6 +1359,8 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
                 Expanded(
                   child: TextField(
                     controller: _query,
+                    enabled: !_busy,
+                    onChanged: _queryChanged,
                     onSubmitted: (_) => _search(),
                     decoration: InputDecoration(
                       labelText: _recipeMode
@@ -1257,7 +1378,13 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
               ],
             ),
             const SizedBox(height: 10),
-            if (_recipeMode) _recipeSearchResults() else _foodSearchResults(),
+            if (_searching)
+              const LinearProgressIndicator()
+            else if (_recipeMode)
+              _recipeSearchResults()
+            else
+              _foodSearchResults(),
+            if (_recipeMode && _selectedRecipe != null) _recipePreview(),
             const SizedBox(height: 12),
             if (!_recipeMode && _availablePortions.isNotEmpty) ...[
               Wrap(
@@ -1286,6 +1413,8 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
                   child: _recipeMode
                       ? TextField(
                           controller: _servings,
+                          enabled: !_busy,
+                          onChanged: (_) => setState(() {}),
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
@@ -1346,7 +1475,9 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
                 ),
                 const SizedBox(width: 10),
                 FilledButton.icon(
-                  onPressed: _busy ? null : _addSelected,
+                  onPressed: _busy || _searching ||
+                          (_recipeMode && _selectedRecipeNutrition == null)
+                      ? null : _addSelected,
                   icon: const Icon(Icons.add),
                   label: Text(NutriI18n.t('Agregar')),
                 ),
@@ -1392,7 +1523,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
                 : NutriI18n.t('Biblioteca profesional'),
           ),
           trailing: OutlinedButton(
-            onPressed: () => _selectFood(food),
+            onPressed: _busy || _searching ? null : () => _selectFood(food),
             child: Text(
               selected ? NutriI18n.t('Elegido') : NutriI18n.t('Elegir'),
             ),
@@ -1412,21 +1543,73 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
     }
 
     return Column(
-      children: _recipeResults.take(8).map((recipe) {
-        final selected = recipe.id == _selectedRecipe?.id;
-        return ListTile(
-          dense: true,
-          leading: const Icon(Icons.restaurant_menu),
-          title: Text(recipe.name),
-          subtitle: Text(_recipeBaseServings(recipe.servings)),
-          trailing: OutlinedButton(
-            onPressed: () => setState(() => _selectedRecipe = recipe),
-            child: Text(
-              selected ? _chosenRecipeLabel() : NutriI18n.t('Elegir'),
+      children: [
+        for (final recipe in _recipeResults.take(_visibleRecipeCount))
+          ListTile(
+            dense: true,
+            selected: recipe.id == _selectedRecipe?.id,
+            leading: const Icon(Icons.restaurant_menu),
+            title: Text(recipe.name),
+            subtitle: Text(
+              [
+                _recipeBaseServings(recipe.servings),
+                if (recipe.description?.trim().isNotEmpty ?? false)
+                  recipe.description!,
+              ].join('\n'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: OutlinedButton(
+              onPressed: _busy ? null : () => _chooseRecipe(recipe),
+              child: Text(
+                recipe.id == _selectedRecipe?.id
+                    ? _chosenRecipeLabel()
+                    : NutriI18n.t('Elegir'),
+              ),
             ),
           ),
-        );
-      }).toList(),
+        if (_recipeResults.length > _visibleRecipeCount)
+          TextButton(
+            onPressed: _busy ? null : () => setState(() => _visibleRecipeCount += 12),
+            child: Text(NutriI18n.t('Mostrar más recetas')),
+          ),
+      ],
+    );
+  }
+
+  Widget _recipePreview() {
+    final recipe = _selectedRecipe!;
+    final summary = _selectedRecipeNutrition;
+    final servings = _requestedRecipeServings;
+    final amountValid = servings.isFinite && servings > 0;
+    final totals = summary != null && amountValid
+        ? summary.perServing.scaled(servings)
+        : null;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(recipe.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+            if (_recipePreviewFailed)
+              Text(NutriI18n.t('No se pudo calcular esta receta. Revisa sus ingredientes.'))
+            else if (summary == null)
+              const LinearProgressIndicator()
+            else if (totals != null) ...[
+              Text(NutriI18n.t('Aporte estimado de las porciones elegidas')),
+              Text(
+                [
+                  totals.displayAmount(NutrientCodes.energyKcal, 'kcal', partialLabel: NutriI18n.t('parcial')),
+                  'P ${totals.displayAmount(NutrientCodes.protein, 'g', partialLabel: NutriI18n.t('parcial'))}',
+                  'C ${totals.displayAmount(NutrientCodes.carbohydrate, 'g', partialLabel: NutriI18n.t('parcial'))}',
+                  'G ${totals.displayAmount(NutrientCodes.fat, 'g', partialLabel: NutriI18n.t('parcial'))}',
+                ].join(' · '),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -1654,8 +1837,10 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
     return '$value% de meta';
   }
 
-  Widget _miniMetric(String label, double value, String unit, double target) {
-    final percent = target <= 0 ? null : value / target * 100;
+  Widget _miniMetric(String label, NutritionTotals? totals, String code, String unit, double target) {
+    final value = totals?.completeValue(code);
+    final percent = target <= 0 || value == null ? null : value / target * 100;
+    final amount = totals?.displayAmount(code, unit, partialLabel: NutriI18n.t('parcial')) ?? 'N/D';
 
     return Container(
       width: 205,
@@ -1669,7 +1854,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
         children: [
           Text(label),
           Text(
-            '${value.toStringAsFixed(1)} $unit',
+            amount,
             style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
           ),
           if (percent != null) ...[

@@ -5,9 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../localization/nutri_i18n.dart';
 import 'package:flutter/services.dart';
-import 'package:pdf/pdf.dart';
-import 'package:printing/printing.dart';
 
+import '../application/commercial_access.dart';
 import '../application/meal_plan_service.dart';
 import '../application/plan_nutrition_service.dart';
 import '../application/plan_pdf_service.dart';
@@ -20,12 +19,14 @@ import '../domain/meal_plan.dart';
 import '../domain/nutrition/nutrient.dart';
 import '../domain/patient.dart';
 import '../domain/professional_profile.dart';
+import 'local_pdf_preview.dart';
 
 class DocumentWorkspacePage extends StatefulWidget {
   final int refreshToken;
   final int? preferredPatientId;
   final int? preferredPlanId;
   final void Function(int patientId, int planId)? onEditPlan;
+  final CommercialAccess access;
 
   const DocumentWorkspacePage({
     super.key,
@@ -33,6 +34,7 @@ class DocumentWorkspacePage extends StatefulWidget {
     this.preferredPatientId,
     this.preferredPlanId,
     this.onEditPlan,
+    this.access = const CommercialAccess.free(),
   });
 
   @override
@@ -326,24 +328,36 @@ class _DocumentWorkspacePageState extends State<DocumentWorkspacePage> {
           .where((target) => target.nutrientCode == NutrientCodes.energyKcal)
           .map((target) => target.targetValue)
           .firstOrNull;
-      final summary = energyTarget != null && energyTarget > 0
-          ? await _nutrition.calculate(planId)
-          : null;
-      final outOfRangeDays = summary == null || energyTarget == null
+      final summary = await _nutrition.calculate(planId);
+      final codesToReview = {
+        NutrientCodes.energyKcal,
+        NutrientCodes.protein,
+        NutrientCodes.carbohydrate,
+        NutrientCodes.fat,
+        for (final target in targetValues)
+          if (target.targetValue.isFinite && target.targetValue > 0)
+            target.nutrientCode,
+      };
+      final incompleteDays = plannedDays.where((day) =>
+          codesToReview.any((code) =>
+              summary.totalsForDay(day).completeValue(code) == null)).toList();
+      final outOfRangeDays = energyTarget == null || energyTarget <= 0
           ? <int>[]
           : plannedDays.where((day) {
               final kcal = summary
                   .totalsForDay(day)
-                  .value(NutrientCodes.energyKcal);
-              return (kcal - energyTarget).abs() / energyTarget > 0.15;
+                  .completeValue(NutrientCodes.energyKcal);
+              return kcal != null && (kcal - energyTarget).abs() / energyTarget > 0.15;
             }).toList();
-      if (plannedDays.length < 7 || outOfRangeDays.isNotEmpty) {
+      if (plannedDays.length < 7 || outOfRangeDays.isNotEmpty || incompleteDays.isNotEmpty) {
         if (!mounted) return;
         final parts = <String>[
           if (plannedDays.length < 7)
             NutriI18n.format('Días planificados: {count} de 7.', {
               'count': plannedDays.length,
             }),
+          if (incompleteDays.isNotEmpty)
+            NutriI18n.format('Composición incompleta en {count} día(s). Los subtotales parciales no confirman el cumplimiento de objetivos.', {'count': incompleteDays.length}),
           if (outOfRangeDays.isNotEmpty)
             outOfRangeDays.length == 1
                 ? NutriI18n.t(
@@ -387,6 +401,7 @@ class _DocumentWorkspacePageState extends State<DocumentWorkspacePage> {
         includeNutritionSummary: _includeNutrition,
         includeRecipeInstructions: _includeRecipeInstructions,
         settings: _settings,
+        access: widget.access,
       );
 
       if (!mounted) return;
@@ -755,18 +770,7 @@ class _DocumentWorkspacePageState extends State<DocumentWorkspacePage> {
     final bytes = _pdfBytes!;
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        height: 760,
-        child: PdfPreview(
-          build: (_) async => bytes,
-          initialPageFormat: PdfPageFormat.a4,
-          canChangeOrientation: false,
-          canChangePageFormat: false,
-          allowPrinting: true,
-          allowSharing: true,
-          pdfFileName: _pdfFileName,
-        ),
-      ),
+      child: LocalPdfPreview(bytes: bytes, fileName: _pdfFileName),
     );
   }
 

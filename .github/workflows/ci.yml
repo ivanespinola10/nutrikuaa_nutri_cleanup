@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/public-beta-freemium
+      - feature/local-first-dodo-launch
 
 concurrency:
   group: nutrikuaa-ci-${{ github.workflow }}-${{ github.ref }}
@@ -13,24 +14,65 @@ concurrency:
 
 jobs:
   flutter-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.38.9'
+          # Flutter 3.44 pins meta 1.18.0, incompatible with sqlite3's hooks.
+          # 3.50.3 uses meta ^1.19.0; keep the encrypted SQLite versions pinned.
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
 
       - name: Flutter version
         run: flutter --version
 
+      - name: Set up Node for licensing service
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Install licensing dependencies
+        run: |
+          npm view @firebase/util@1.15.3 engines
+          npm install --prefix functions --engine-strict --ignore-scripts --no-audit --no-fund
+          npm ls --prefix functions @firebase/util
+
+      - name: Load licensing function
+        run: node -e "require('./functions/index.js')"
+
+      - name: Check licensing function syntax
+        run: |
+          node --check functions/index.js
+          node --check functions/lib/license_core.js
+
+      - name: Test licensing function core
+        run: node --test functions/test/*.test.js
+
+
       - name: Install dependencies
-        run: flutter pub get
+        run: |
+          flutter pub get
+          if [[ "$GITHUB_REF_NAME" == "feature/local-first-dodo-launch" || "$GITHUB_HEAD_REF" == "feature/local-first-dodo-launch" || "$GITHUB_REF_NAME" == "main" ]]; then
+            if grep -Eq '^  (firebase_|cloud_firestore|_flutterfire_)' pubspec.lock; then
+              echo "Unexpected Firebase client package in commercial dependency graph"
+              exit 1
+            fi
+          fi
+          git diff --exit-code -- pubspec.lock
+
+      - name: Record resolved dependency lock for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: nutrikuaa-resolved-pubspec-${{ github.sha }}
+          path: pubspec.lock
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
@@ -42,17 +84,126 @@ jobs:
         run: dart run tools/setup_sqlite_web.dart
 
       - name: Build web app
-        run: flutter build web --release
+        run: flutter build web --release --pwa-strategy=none --no-web-resources-cdn --dart-define=NUTRI_CLINICAL_QA_LOGS=true
 
-      - name: Keep private web build for protected beta deployment
+      - name: Generate verified offline cache
+        run: python3 tools/build_web_pwa.py
+
+      - name: Verify storage permission handling
+        run: node --test tools/web_storage_test.cjs
+
+      - name: Install browser smoke test dependencies
+        run: |
+          npm install --prefix /tmp/nutri-browser --no-package-lock --no-audit --no-fund playwright@1.51.1
+          /tmp/nutri-browser/node_modules/.bin/playwright install --with-deps chromium
+          # Independent PDF text verification is a CI-only dependency.
+          command -v pdftotext >/dev/null || sudo apt-get install -y poppler-utils
+
+      - name: Verify cold offline restart in Chromium
+        env:
+          NODE_PATH: /tmp/nutri-browser/node_modules
+        run: |
+          python3 tools/serve_web_qa.py &
+          for attempt in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          # Run both independent gates, even if a UI assertion fails in one.
+          # Neither failure is ignored: the step is green only if both pass.
+          backup_status=0
+          pdf_status=0
+          node tools/web_offline_smoke.cjs || backup_status=$?
+          node tools/web_pdf_smoke.cjs || pdf_status=$?
+          echo "Backup smoke exit: $backup_status; PDF smoke exit: $pdf_status"
+          test "$backup_status" -eq 0 && test "$pdf_status" -eq 0
+
+      - name: Record synthetic browser failure screenshot
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: nutrikuaa-nutri-web-${{ github.sha }}
-          path: build/web/
+          name: nutrikuaa-vault-smoke-failure-${{ github.sha }}
+          path: |
+            /tmp/nutri-browser/vault-smoke-failure.png
+            /tmp/nutri-browser/pdf-smoke-failure.png
+          if-no-files-found: ignore
           retention-days: 7
+
+      - name: Keep private web QA build (synthetic data only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nutrikuaa-nutri-web-qa-${{ github.sha }}
+          path: |
+            build/web/
+            firebase.json
+            tools/serve_web_qa.py
+            Probar-Nutri.cmd
+            PRUEBA-NUTRI.txt
+          retention-days: 14
+
+      - name: Build isolated loopback Premium preview
+        run: |
+          mv build/web "$RUNNER_TEMP/free-web"
+          dart run tools/setup_sqlite_web.dart
+          flutter build web --release --pwa-strategy=none --no-web-resources-cdn --dart-define=NUTRI_PREMIUM_PREVIEW=true
+          python3 tools/build_web_pwa.py
+
+      - name: Verify Premium PDF and fourth patient offline
+        env:
+          NODE_PATH: /tmp/nutri-browser/node_modules
+        run: |
+          python3 tools/serve_web_qa.py --premium &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for attempt in {1..30}; do curl -fsS http://127.0.0.1:18764/ >/dev/null && break; sleep 1; done
+          node tools/web_pdf_smoke.cjs --premium
+
+      - name: Keep private Premium preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: nutrikuaa-premium-qa-${{ github.sha }}
+          path: |
+            build/web/
+            firebase.json
+            tools/serve_web_qa.py
+            Probar-Premium.cmd
+            PRUEBA-PREMIUM.txt
+          retention-days: 14
 
       - name: Test offline USDA catalog builder
         run: python3 tools/food_importer/test_import_usda.py
 
       - name: Test editorial localization review gate
         run: python3 tools/food_importer/test_review_localizations.py
+
+  clinical-encryption-probe:
+    # Independent historical compatibility proof with the original Dart SDK.
+    # Full app compatibility is checked by the flutter-tests job.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.12.2'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build isolated SQLite encryption experiment
+        run: |
+          mkdir -p /tmp/nutri-cipher/web
+          cp tools/clinical_cipher_probe/pubspec.yaml.template /tmp/nutri-cipher/pubspec.yaml
+          cp tools/clinical_cipher_probe/probe.dart.template /tmp/nutri-cipher/web/probe.dart
+          cp tools/clinical_cipher_probe/index.html /tmp/nutri-cipher/web/index.html
+          cd /tmp/nutri-cipher
+          dart pub get
+          dart run sqflite_common_ffi_web:setup --sqlite3mc --force
+          dart compile js web/probe.dart -o web/probe.js
+          test -s web/sqlite3mc.wasm
+      - name: Install browser
+        run: |
+          npm install --prefix /tmp/nutri-browser --no-package-lock --no-audit --no-fund playwright@1.51.1
+          /tmp/nutri-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify encrypted storage and reopening with wrong and correct keys
+        env:
+          NODE_PATH: /tmp/nutri-browser/node_modules
+        run: |
+          python3 -m http.server 8091 --bind 127.0.0.1 --directory /tmp/nutri-cipher/web &
+          for attempt in {1..30}; do curl -fsS http://127.0.0.1:8091/ >/dev/null && break; sleep 1; done
+          node tools/clinical_cipher_probe/smoke.cjs

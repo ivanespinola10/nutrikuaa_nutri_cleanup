@@ -33,10 +33,18 @@ class RecipeNutritionService {
       throw StateError('Recipe does not exist.');
     }
 
+    final servings = details.recipe.servings;
+    if (!servings.isFinite || servings <= 0 || details.items.isEmpty) {
+      throw StateError('Recipe has invalid servings or no ingredients.');
+    }
+
     var total = const NutritionTotals(<String, double>{});
     var ingredientGrams = 0.0;
 
     for (final item in details.items) {
+      if (!item.quantityGrams.isFinite || item.quantityGrams <= 0) {
+        throw StateError('Recipe has an invalid ingredient quantity.');
+      }
       final food = await database.getFood(item.foodId);
       if (food == null) {
         throw StateError('Food referenced by recipe no longer exists.');
@@ -46,14 +54,7 @@ class RecipeNutritionService {
       total = total + NutritionCalculator.forFood(food, item.quantityGrams);
     }
 
-    final servings = details.recipe.servings <= 0
-        ? 1.0
-        : details.recipe.servings;
-
-    final perServing = NutritionTotals({
-      for (final entry in total.values.entries)
-        entry.key: entry.value / servings,
-    });
+    final perServing = total.scaled(1 / servings);
 
     return RecipeNutritionSummary(
       total: total,

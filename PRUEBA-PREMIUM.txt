@@ -1,0 +1,11 @@
+Nutrikuaa Nutri - Premium de prueba, sin pagos ni activación
+Extrae el ZIP en una carpeta nueva y abre Probar-Premium.cmd con Python 3.10+ instalado.
+Usa http://127.0.0.1:18764/ en Edge o Chrome, en un perfil normal de prueba.
+La versión gratuita utiliza otro puerto. No verás automáticamente sus registros.
+Usa solo datos ficticios y una contraseña de prueba de al menos 12 caracteres.
+Elige Probar Premium. Si ya aceptaste en este perfil se abrirá directamente.
+Crea cuatro pacientes activos. Crea una semana con alimentos para uno de ellos.
+En Documentos completa Identidad profesional, logo y pie personalizado antes de generar el PDF.
+Comprueba que el PDF muestre tu pie sin la leyenda gratuita. El archivo descargado no está cifrado.
+Prueba cerrar sesión y volver a entrar sin Internet con la consola abierta.
+La prueba no consume activaciones de Dodo. No redistribuyas este paquete.

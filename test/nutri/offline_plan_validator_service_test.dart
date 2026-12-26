@@ -200,4 +200,37 @@ void main() {
 
     expect(result.hasBlockingIssues, isTrue);
   });
+
+  test('partial protein subtotal cannot certify a target match', () {
+    final complete = food('Known', kcal: 100, protein: 10);
+    final incomplete = Food(
+      name: 'Unknown protein',
+      sourceType: FoodSourceType.professionalCustom,
+      nutrients: const [
+        NutrientValue(
+          code: NutrientCodes.energyKcal,
+          valuePer100g: 100,
+          unit: NutrientUnit.kilocalorie,
+        ),
+      ],
+    );
+    final result = validator.validate(
+      OfflinePlanValidationRequest(
+        draft: draft(
+          items: [
+            OfflinePlanDraftItem(food: complete, grams: 100),
+            OfflinePlanDraftItem(food: incomplete, grams: 100),
+          ],
+          targetKcal: 200,
+          targetProtein: 10,
+        ),
+        prompt: 'variado',
+        targetKcal: 200,
+        targetProteinGrams: 10,
+      ),
+    );
+    expect(result.canApply, isFalse);
+    expect(result.checks.singleWhere((c) => c.id == 'protein').severity,
+        PlanValidationSeverity.blocking);
+  });
 }

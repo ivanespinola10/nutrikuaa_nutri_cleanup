@@ -237,10 +237,14 @@ class OfflinePlanAssistantService {
   }
 
   static bool _fitsRole(Food food, _FoodRole role) {
-    final kcal = food.nutrient(NutrientCodes.energyKcal)?.valuePer100g ?? 0;
-    final protein = food.nutrient(NutrientCodes.protein)?.valuePer100g ?? 0;
-    final carbs = food.nutrient(NutrientCodes.carbohydrate)?.valuePer100g ?? 0;
-    if (kcal <= 0) return false;
+    final composition = NutritionCalculator.forFood(food, 100);
+    final kcal = composition.completeValue(NutrientCodes.energyKcal);
+    final protein = composition.completeValue(NutrientCodes.protein);
+    final carbs = composition.completeValue(NutrientCodes.carbohydrate);
+    final fat = composition.completeValue(NutrientCodes.fat);
+    if (kcal == null || kcal <= 0 || protein == null || carbs == null || fat == null) {
+      return false;
+    }
 
     return switch (role) {
       _FoodRole.protein => protein >= 5,
@@ -488,8 +492,8 @@ class OfflinePlanAssistantService {
     List<OfflinePlanDraftMeal> meals,
     double targetKcal,
   ) {
-    final current = _totalsFor(meals).value(NutrientCodes.energyKcal);
-    if (current <= 0 || targetKcal <= 0) return meals;
+    final current = _totalsFor(meals).completeValue(NutrientCodes.energyKcal);
+    if (current == null || current <= 0 || targetKcal <= 0) return meals;
     final factor = (targetKcal / current).clamp(0.65, 1.65).toDouble();
     return _scale(meals, (item) => factor);
   }
@@ -498,8 +502,8 @@ class OfflinePlanAssistantService {
     List<OfflinePlanDraftMeal> meals,
     double targetProtein,
   ) {
-    final current = _totalsFor(meals).value(NutrientCodes.protein);
-    if (current <= 0 || current >= targetProtein * 0.90) return meals;
+    final current = _totalsFor(meals).completeValue(NutrientCodes.protein);
+    if (current == null || current <= 0 || current >= targetProtein * 0.90) return meals;
     final factor = (targetProtein / current).clamp(1.0, 1.35).toDouble();
 
     return _scale(meals, (item) {

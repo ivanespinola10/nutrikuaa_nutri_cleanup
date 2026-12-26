@@ -87,7 +87,7 @@ class MealPlanService {
     required int mealItemId,
     required double quantityGrams,
   }) async {
-    if (quantityGrams <= 0) {
+    if (!quantityGrams.isFinite || quantityGrams <= 0) {
       throw ArgumentError('Food quantity must be greater than zero.');
     }
 
@@ -109,7 +109,7 @@ class MealPlanService {
     required int mealItemId,
     required double servings,
   }) async {
-    if (servings <= 0) {
+    if (!servings.isFinite || servings <= 0) {
       throw ArgumentError('Recipe servings must be greater than zero.');
     }
 
@@ -244,7 +244,7 @@ class MealPlanService {
     String? notes,
     int sortOrder = 0,
   }) async {
-    if (quantityGrams <= 0) {
+    if (!quantityGrams.isFinite || quantityGrams <= 0) {
       throw ArgumentError('Food quantity must be greater than zero.');
     }
 
@@ -268,7 +268,7 @@ class MealPlanService {
     String? notes,
     int sortOrder = 0,
   }) async {
-    if (servings <= 0) {
+    if (!servings.isFinite || servings <= 0) {
       throw ArgumentError('Recipe servings must be greater than zero.');
     }
 

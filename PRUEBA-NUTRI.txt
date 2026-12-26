@@ -1,0 +1,12 @@
+Nutrikuaa Nutri RC - Prueba local con datos ficticios
+Extrae todo el ZIP. Requiere Python 3.10 o posterior. Ejecuta Probar-Nutri.cmd.
+Usa Chrome o Edge con un perfil de prueba normal en http://127.0.0.1:18763/
+Mantén abierta la consola. No uses datos reales, claves de pago ni contraseñas personales.
+Crea una contraseña de prueba de 12 caracteres o más. Elige Empezar gratis.
+Guarda tres pacientes ficticios. Intenta guardar el cuarto y comprueba el aviso.
+Cierra la pestaña, vuelve a abrir la misma dirección y verifica que quedan tres.
+Archiva uno y prueba crear otro. Comprueba que el archivado conserva su ficha.
+Genera un PDF y verifica que se lee el pie gratuito. El PDF descargado no está cifrado.
+Repite en otro navegador con sus propios datos. Cada perfil tiene almacenamiento independiente.
+Para terminar, cierra la pestaña y la consola. Los datos locales permanecen en el perfil.
+Esta prueba no activa Premium ni procesa pagos.

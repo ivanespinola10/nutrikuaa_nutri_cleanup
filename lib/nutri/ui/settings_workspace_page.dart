@@ -1,20 +1,29 @@
+import '../application/backup_reminder.dart';
 import 'package:flutter/material.dart';
 
 import '../application/backup_file.dart';
+import '../application/commercial_access.dart';
 import '../application/nutri_backup_service.dart';
 import '../config/app_build_info.dart';
 import '../data/app_settings_repository.dart';
 import '../domain/app_settings.dart';
 import '../localization/nutri_i18n.dart';
+import 'license_settings_card.dart';
 
 class SettingsWorkspacePage extends StatefulWidget {
+  final Future<void> Function()? onSignOut;
   final VoidCallback onDataRestored;
   final VoidCallback onSettingsChanged;
+  final CommercialAccess access;
+  final ValueChanged<CommercialAccess>? onAccessChanged;
 
   const SettingsWorkspacePage({
     super.key,
+    this.onSignOut,
     required this.onDataRestored,
     required this.onSettingsChanged,
+    this.access = const CommercialAccess.free(),
+    this.onAccessChanged,
   });
 
   @override
@@ -29,7 +38,7 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
 
   String _languageCode = 'es';
   UnitSystem _unitSystem = UnitSystem.metric;
-  bool _encryptBackup = true;
+  static const bool _encryptBackup = true;
   bool _loading = true;
   bool _busy = false;
   String? _error;
@@ -230,43 +239,56 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
   }
 
   Future<void> _exportBackup() async {
-    String? password;
-    if (_encryptBackup) {
-      password = await _askNewPassword();
-      if (password == null) return;
-    }
-
+    // Keep the operation exclusive from password entry through download. All
+    // new exports must be encrypted, even if a future UI changes its switch.
     await _execute(() async {
-      var bytes = await _backupService.exportBackup();
-      if (password != null) {
-        bytes = await _backupService.encryptBackup(bytes, password);
-      }
+      final password = await _askNewPassword();
+      if (password == null || !mounted) return;
+
+      final snapshot = await _backupService.exportBackup();
+      final bytes = await _backupService.encryptBackup(snapshot, password);
 
       final now = DateTime.now();
-      final secureSuffix = password == null ? '' : '_secure';
       final fileName =
           'nutrikuaa_backup_${now.year}${_two(now.month)}${_two(now.day)}_'
-          '${_two(now.hour)}${_two(now.minute)}$secureSuffix.nutrikuaa';
+          '${_two(now.hour)}${_two(now.minute)}_secure.nutrikuaa';
 
       await saveNutrikuaaBackup(bytes, suggestedName: fileName);
-      _message(_t('Backup generado.'));
-    });
+      await BackupReminder.refresh(exported: true);
+      if (mounted) _message(_t('Backup generado. Verificá que el archivo se haya guardado.'));
+    }, failureMessage: _t('No se pudo generar el respaldo cifrado.'));
   }
 
   Future<void> _restoreBackup() async {
     if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    bool restoreStarted = false;
 
     try {
       var bytes = await pickNutrikuaaBackup();
-      if (bytes == null) return;
+      if (bytes == null || !mounted) return;
 
       if (_backupService.isEncrypted(bytes)) {
         final password = await _askExistingPassword();
-        if (password == null) return;
-        bytes = await _backupService.decryptBackup(bytes, password);
+        if (password == null || !mounted) return;
+        try {
+          bytes = await _backupService.decryptBackup(bytes, password);
+        } catch (_) {
+          // Do not expose exceptions, password material or backup contents.
+          // No local write has occurred at this stage.
+          if (mounted) {
+            setState(() => _error = _t(
+              'No se pudo desbloquear el respaldo. Verifica la contraseña o el archivo. No se modificaron tus datos.',
+            ));
+          }
+          return;
+        }
       }
 
-      final summary = await _backupService.inspect(bytes);
+      final summary = await _backupService.inspect(bytes, access: widget.access);
       if (!mounted) return;
 
       final confirmed = await showDialog<bool>(
@@ -287,18 +309,31 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
         ),
       );
 
-      if (confirmed != true) return;
+      if (confirmed != true || !mounted) return;
 
-      await _execute(() async {
-        final restored = await _backupService.restoreBackup(bytes!);
-        await _loadSettings();
-        final settings = await _settingsRepository.load();
-        NutriI18n.setLanguage(settings.languageCode);
-        widget.onDataRestored();
-        _message(_restoredMessage(restored));
-      });
-    } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      restoreStarted = true;
+      final restored = await _backupService.restoreBackup(bytes, access: widget.access);
+      await _loadSettings();
+      final settings = await _settingsRepository.load();
+      if (!mounted) return;
+      NutriI18n.setLanguage(settings.languageCode);
+      widget.onDataRestored();
+      _message(_restoredMessage(restored));
+    } on BackupPatientLimit catch (e) {
+      if (mounted) {
+        setState(() => _error = 'La copia tiene ${e.active} pacientes activos. Gratis admite ${e.limit}. '
+            'Tus datos siguen intactos. Conservá la copia. Archivá pacientes en el espacio original y exportá otra copia, o restaurá en un espacio Premium.');
+      }
+    } catch (_) {
+      if (mounted) {
+        // If the transaction / post-restore refresh already started, do not
+        // falsely promise that the original data remains unchanged.
+        setState(() => _error = _t(restoreStarted
+            ? 'No se pudo completar la restauración. Comprueba tus datos antes de volver a intentarlo.'
+            : 'No se pudo comprobar el respaldo. No se modificaron tus datos.'));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -343,7 +378,7 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
         '${restored.planCount} plan(es).';
   }
 
-  Future<void> _execute(Future<void> Function() action) async {
+  Future<void> _execute(Future<void> Function() action, {String? failureMessage}) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -353,7 +388,7 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
     try {
       await action();
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = failureMessage ?? error.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -393,15 +428,36 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (widget.onSignOut != null)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.lock_outline),
+                            label: Text(switch (NutriI18n.languageCode) {
+                              'en' => 'Sign out',
+                              'pt' => 'Encerrar sessão',
+                              _ => 'Cerrar sesión',
+                            }),
+                            onPressed: _busy ? null : widget.onSignOut,
+                          ),
+                        ),
+                      LicenseSettingsCard(
+                        access: widget.access,
+                        onAccessChanged: widget.onAccessChanged,
+                      ),
+                      const SizedBox(height: 14),
                       _regionalCard(),
                       const SizedBox(height: 14),
                       _backupCard(),
                       if (_error != null) ...[
                         const SizedBox(height: 12),
-                        SelectableText(
-                          _error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
                           ),
                         ),
                       ],
@@ -432,6 +488,13 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
             ),
             const SizedBox(height: 4),
             Text(description),
+            ValueListenableBuilder<bool>(
+              valueListenable: BackupReminder.due,
+              builder: (_, due, child) => due
+                  ? const ListTile(leading: Icon(Icons.backup_outlined),
+                      title: Text('Creá tu respaldo semanal y verificá que se haya descargado.'))
+                  : const SizedBox.shrink(),
+            ),
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               value: _languageCode,
@@ -520,16 +583,14 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _encryptBackup,
-              onChanged: _busy
-                  ? null
-                  : (value) => setState(() => _encryptBackup = value),
+              onChanged: null,
               title: Text(_t('Cifrar backup con contraseña')),
               subtitle: Text(
                 NutriI18n.languageCode == 'en'
-                    ? 'Recommended when the backup contains real patient data. The password is never stored.'
+                    ? 'Encryption is required for new backups. The password is never stored.'
                     : NutriI18n.languageCode == 'pt'
-                    ? 'Recomendado quando o backup contém dados reais de pacientes. A senha nunca é armazenada.'
-                    : 'Recomendado cuando el backup contiene datos reales de pacientes. La contraseña nunca se guarda.',
+                    ? 'A criptografia é obrigatória para novos backups. A senha nunca é armazenada.'
+                    : 'El cifrado es obligatorio para los nuevos backups. La contraseña nunca se guarda.',
               ),
             ),
             const SizedBox(height: 8),

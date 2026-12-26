@@ -1,6 +1,13 @@
+import 'dart:async';
+import '../application/backup_reminder.dart';
 import 'package:flutter/material.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'nutri_guide.dart';
+import '../application/commercial_access.dart';
 import '../application/food_catalog_mode.dart';
+import '../config/app_build_info.dart';
 import '../localization/nutri_i18n.dart';
 
 import 'document_workspace_page.dart';
@@ -12,15 +19,32 @@ import 'weekly_planner_page.dart';
 import 'commercial_policy_dialog.dart';
 
 class NutriMainShell extends StatefulWidget {
-  const NutriMainShell({super.key, this.onSignOut});
+  const NutriMainShell({
+    super.key,
+    this.onSignOut,
+    this.initialIndex = 0,
+    this.access = const CommercialAccess.free(),
+    this.onAccessChanged,
+  });
 
   final Future<void> Function()? onSignOut;
+  final int initialIndex;
+  final CommercialAccess access;
+  final ValueChanged<CommercialAccess>? onAccessChanged;
 
   @override
   State<NutriMainShell> createState() => _NutriMainShellState();
 }
 
 class _NutriMainShellState extends State<NutriMainShell> {
+  Timer? _reminder;
+
+  @override
+  void dispose() {
+    _reminder?.cancel();
+    super.dispose();
+  }
+
   int _index = 0;
   int _plannerRefreshToken = 0;
   int _patientRefreshToken = 0;
@@ -36,7 +60,44 @@ class _NutriMainShellState extends State<NutriMainShell> {
   @override
   void initState() {
     super.initState();
+    final requested = widget.initialIndex;
+    _index = requested < 0 ? 0 : requested > 5 ? 5 : requested;
     _loadFoodCatalogMode();
+    BackupReminder.refresh();
+    _reminder = Timer.periodic(const Duration(hours: 1), (_) => BackupReminder.refresh());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _welcome());
+  }
+
+  bool _showingGuide = false;
+  static const _guideKey = 'nutri.guide.seen.v1';
+
+  Future<void> _welcome() async {
+    if (widget.initialIndex != 0) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted || prefs.getBool(_guideKey) == true || _index != 0 ||
+          ModalRoute.of(context)?.isCurrent != true) return;
+      await _guide();
+    } catch (_) {
+      // Help remains available from the header without local preferences.
+    }
+  }
+
+  Future<void> _guide() async {
+    if (_showingGuide || !mounted) return;
+    _showingGuide = true;
+    try {
+      final page = await showNutriGuide(context, _index);
+      if (!mounted) return;
+      if (page != null && page != _index) _selectPage(page);
+      try {
+        await (await SharedPreferences.getInstance()).setBool(_guideKey, true);
+      } catch (_) {
+        // A preference write must never block the planner.
+      }
+    } finally {
+      _showingGuide = false;
+    }
   }
 
   Future<void> _loadFoodCatalogMode() async {
@@ -145,6 +206,42 @@ class _NutriMainShellState extends State<NutriMainShell> {
     );
   }
 
+  PreferredSizeWidget _clinicalWarning() {
+    final tr = guideText;
+    final compact = MediaQuery.sizeOf(context).width < 600;
+    final guide = tr('Guía', 'Guide', 'Guia');
+    final feedback = tr('Sugerencias', 'Feedback', 'Sugestões');
+    return AppBar(
+      automaticallyImplyLeading: false,
+      toolbarHeight: 48,
+      backgroundColor: Theme.of(context).colorScheme.tertiaryContainer,
+      title: Text(NutriBuildInfo.isProduction ? 'Nutrikuaa Nutri' :
+        '${NutriBuildInfo.premiumPreview ? "Premium · " : ""}${tr("Solo datos ficticios", "Test data only", "Apenas dados fictícios")}',
+        style: Theme.of(context).textTheme.bodyMedium, maxLines: 2),
+      actions: [
+        ValueListenableBuilder<bool>(
+          valueListenable: BackupReminder.due,
+          builder: (_, due, child) {
+            if (!due) return const SizedBox.shrink();
+            final label = tr('Crear respaldo', 'Create backup', 'Criar backup');
+            return compact
+                ? IconButton(tooltip: label, icon: const Icon(Icons.backup_outlined),
+                    onPressed: () => _selectPage(5))
+                : TextButton.icon(onPressed: () => _selectPage(5),
+                    icon: const Icon(Icons.backup_outlined), label: Text(label));
+          },
+        ),
+        if (compact) ...[
+          IconButton(tooltip: guide, onPressed: _guide, icon: const Icon(Icons.help_outline)),
+          IconButton(tooltip: feedback, onPressed: () => showNutriFeedback(context), icon: const Icon(Icons.feedback_outlined)),
+        ] else ...[
+          TextButton.icon(onPressed: _guide, icon: const Icon(Icons.help_outline), label: Text(guide)),
+          TextButton.icon(onPressed: () => showNutriFeedback(context), icon: const Icon(Icons.feedback_outlined), label: Text(feedback)),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -153,6 +250,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
 
         if (desktop) {
           return Scaffold(
+            appBar: _clinicalWarning(),
             body: Row(
               children: [
                 NavigationRail(
@@ -182,7 +280,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                       ),
                       if (widget.onSignOut != null)
                         IconButton(
-                          tooltip: 'Cerrar sesión',
+                          tooltip: 'Bloquear expedientes',
                           icon: const Icon(Icons.logout),
                           onPressed: () => widget.onSignOut!(),
                         ),
@@ -240,6 +338,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                         key: ValueKey('patients-$_dataEpoch'),
                         refreshToken: _patientRefreshToken,
                         onPlanForPatient: _planForPatient,
+                        access: widget.access,
                       ),
                       RecipeEditorPage(
                         key: ValueKey('recipes-$_dataEpoch'),
@@ -252,6 +351,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                         preferredPatientId: _documentPatientId,
                         preferredPlanId: _documentPlanId,
                         onEditPlan: _editDocumentPlan,
+                        access: widget.access,
                       ),
                       LibraryWorkspacePage(
                         key: ValueKey('library-$_dataEpoch'),
@@ -259,8 +359,11 @@ class _NutriMainShellState extends State<NutriMainShell> {
                         onFoodCatalogModeChanged: _changeFoodCatalogMode,
                       ),
                       SettingsWorkspacePage(
+                        onSignOut: widget.onSignOut,
                         onDataRestored: _handleDataRestored,
                         onSettingsChanged: _handleSettingsChanged,
+                        access: widget.access,
+                        onAccessChanged: widget.onAccessChanged,
                       ),
                     ],
                   ),
@@ -271,6 +374,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
         }
 
         return Scaffold(
+          appBar: _clinicalWarning(),
           body: IndexedStack(
             index: _index,
             children: [
@@ -288,6 +392,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                 key: ValueKey('patients-$_dataEpoch'),
                 refreshToken: _patientRefreshToken,
                 onPlanForPatient: _planForPatient,
+                access: widget.access,
               ),
               RecipeEditorPage(
                 key: ValueKey('recipes-$_dataEpoch'),
@@ -300,6 +405,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                 preferredPatientId: _documentPatientId,
                 preferredPlanId: _documentPlanId,
                 onEditPlan: _editDocumentPlan,
+                access: widget.access,
               ),
               LibraryWorkspacePage(
                 key: ValueKey('library-$_dataEpoch'),
@@ -307,8 +413,11 @@ class _NutriMainShellState extends State<NutriMainShell> {
                 onFoodCatalogModeChanged: _changeFoodCatalogMode,
               ),
               SettingsWorkspacePage(
+                onSignOut: widget.onSignOut,
                 onDataRestored: _handleDataRestored,
                 onSettingsChanged: _handleSettingsChanged,
+                access: widget.access,
+                onAccessChanged: widget.onAccessChanged,
               ),
             ],
           ),

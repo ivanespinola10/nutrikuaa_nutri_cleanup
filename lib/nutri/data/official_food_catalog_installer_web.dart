@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -91,10 +92,15 @@ class OfficialFoodCatalogInstaller {
   ) async {
     Database? db;
     try {
-      db = await openDatabase(path, singleInstance: false);
+      // The persistent web worker only supports a single connection.
+      // Installation is serialized and finishes before readers open the file.
+      db = await openDatabase(path, singleInstance: true);
       await OfficialFoodCatalogVerifier.verifyDatabase(db, bundled);
       return true;
-    } catch (_) {
+    } catch (error) {
+      if (const bool.fromEnvironment('NUTRI_CLINICAL_QA_LOGS') && Uri.base.host == '127.0.0.1') {
+        debugPrint('NUTRI_QA catalog validation failed (${error.runtimeType})');
+      }
       return false;
     } finally {
       await db?.close();

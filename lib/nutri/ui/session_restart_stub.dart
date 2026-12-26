@@ -1,0 +1,3 @@
+void restartLockedSession() {}
+
+void startIdleLock() {}

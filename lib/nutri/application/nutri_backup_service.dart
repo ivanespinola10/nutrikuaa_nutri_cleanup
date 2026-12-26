@@ -6,6 +6,13 @@ import 'package:cryptography/cryptography.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../data/nutri_database.dart';
+import 'commercial_access.dart';
+
+class BackupPatientLimit implements Exception {
+  final int active;
+  final int limit;
+  const BackupPatientLimit(this.active, this.limit);
+}
 
 class BackupResult {
   final int patientCount;
@@ -89,12 +96,14 @@ class NutriBackupService {
 
   Future<Uint8List> exportBackup() async {
     final db = await database.database;
-    final tables = <String, Object?>{};
-
-    for (final table in _tables) {
-      final rows = await db.query(table);
-      tables[table] = rows.map(_encodeRow).toList();
-    }
+    final tables = await db.transaction((txn) async {
+      final snapshot = <String, Object?>{};
+      for (final table in _tables) {
+        final rows = await txn.query(table);
+        snapshot[table] = rows.map(_encodeRow).toList();
+      }
+      return snapshot;
+    });
 
     final payload = <String, Object?>{
       'format': format,
@@ -187,7 +196,9 @@ class NutriBackupService {
     final cipherText = envelope['ciphertext'];
     final macText = envelope['mac'];
 
-    if (iterations is! num ||
+    if (iterations != _pbkdf2Iterations ||
+        envelope['kdf'] != 'PBKDF2-HMAC-SHA256' ||
+        envelope['cipher'] != 'AES-256-GCM' ||
         saltText is! String ||
         nonceText is! String ||
         cipherText is! String ||
@@ -200,9 +211,13 @@ class NutriBackupService {
     final cipher = base64Decode(cipherText);
     final mac = base64Decode(macText);
 
+    if (salt.length != 16 || nonce.length != 12 || mac.length != 16) {
+      throw const FormatException('Encrypted backup parameters are invalid.');
+    }
+
     final kdf = Pbkdf2(
       macAlgorithm: Hmac.sha256(),
-      iterations: iterations.toInt(),
+      iterations: _pbkdf2Iterations,
       bits: 256,
     );
     final secretKey = await kdf.deriveKey(
@@ -222,9 +237,24 @@ class NutriBackupService {
     }
   }
 
-  Future<BackupResult> inspect(Uint8List bytes) async {
+  static void checkPatients(Iterable<Object?> rows, CommercialAccess access) {
+    var active = 0;
+    for (final row in rows) {
+      if (row is! Map) throw const FormatException('Invalid patient row');
+      final status = row.containsKey('is_active') ? row['is_active'] : 1;
+      if (status is! int || (status != 0 && status != 1)) {
+        throw const FormatException('Invalid patient status');
+      }
+      if (status == 1) active++;
+    }
+    final limit = access.maxActivePatients;
+    if (limit != null && active > limit) throw BackupPatientLimit(active, limit);
+  }
+
+  Future<BackupResult> inspect(Uint8List bytes, {CommercialAccess access = const CommercialAccess.free()}) async {
     final payload = _decodePayload(bytes);
     final tables = _tablesMap(payload);
+    checkPatients(_rows(tables, 'patients'), access);
 
     return BackupResult(
       patientCount: _rows(tables, 'patients').length,
@@ -234,9 +264,10 @@ class NutriBackupService {
     );
   }
 
-  Future<BackupResult> restoreBackup(Uint8List bytes) async {
+  Future<BackupResult> restoreBackup(Uint8List bytes, {CommercialAccess access = const CommercialAccess.free()}) async {
     final payload = _decodePayload(bytes);
     final tables = _tablesMap(payload);
+    checkPatients(_rows(tables, 'patients'), access);
 
     final schemaVersion = payload['database_version'];
     if (schemaVersion is num &&
@@ -257,7 +288,7 @@ class NutriBackupService {
           await txn.insert(
             table,
             _decodeRow(row),
-            conflictAlgorithm: ConflictAlgorithm.replace,
+            conflictAlgorithm: ConflictAlgorithm.abort,
           );
         }
       }
@@ -287,7 +318,7 @@ class NutriBackupService {
     }
 
     final version = payload['backup_version'];
-    if (version is! num || version.toInt() > backupVersion) {
+    if (version is! int || version < 1 || version > backupVersion) {
       throw const FormatException('Unsupported backup version.');
     }
 
@@ -299,7 +330,24 @@ class NutriBackupService {
     if (value is! Map) {
       throw const FormatException('Backup tables are missing.');
     }
-    return Map<String, Object?>.from(value);
+    final tables = Map<String, Object?>.from(value);
+    final version = payload['backup_version'];
+    // Older formats predate some tables; all current-format tables are required.
+    final required = version == backupVersion
+        ? _tables
+        : const ['patients', 'foods', 'recipes', 'meal_plans', 'meals', 'meal_items'];
+    for (final table in required) {
+      if (tables[table] is! List) {
+        throw FormatException('Required backup table is missing or invalid: $table');
+      }
+    }
+    // Validate every supplied table and row before deleting local data.
+    for (final table in _tables) {
+      for (final row in _rows(tables, table)) {
+        _decodeRow(row);
+      }
+    }
+    return tables;
   }
 
   List<Object?> _rows(Map<String, Object?> tables, String table) {

@@ -4,7 +4,8 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.10.8 <4.0.0'
+  sdk: '>=3.12.2 <4.0.0'
+  flutter: '>=3.50.3'
 
 dependencies:
   flutter:
@@ -16,37 +17,36 @@ dependencies:
   # --- DOCUMENTOS Y PDF ---
   pdf: ^3.10.4
   printing: ^5.11.0
+  web: 1.1.1  # Already resolved; browser-local PDF Blob and viewer.
   file_selector: ^1.1.0
   cryptography: ^2.9.0
 
 
   # --- BASE DE DATOS Y ARCHIVOS ---
   sqflite: ^2.4.1
-  sqflite_common_ffi_web: 1.0.2
-  sqlite3: 2.9.4
+  sqflite_common_ffi: 2.4.8
+  sqflite_common_ffi_web: 1.3.2
+  sqlite3: 3.9.3
   path: ^1.9.0
   csv: ^6.0.0
   excel: 4.0.6
 
-  # Commercial desktop build: no Firebase runtime dependency.
   # --- UI ---
   cupertino_icons: ^1.0.8
   url_launcher: ^6.2.5
-  firebase_core: 4.0.0
-  firebase_auth: 6.0.0
-  cloud_firestore: 6.0.0
+  http: ^1.6.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
-  sqflite_common_ffi: 2.3.7+1
 
 # --- CONFIGURACIÓN DE FLUTTER ---
 flutter:
   uses-material-design: true
 
   assets:
+    - web/icons/Icon-192.png
     - assets/logo.png
     - assets/data/
 

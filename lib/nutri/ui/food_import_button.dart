@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../application/food_import_service.dart';
+import '../domain/nutrition/nutrient.dart';
 import '../application/food_library_service.dart';
 import '../data/app_settings_repository.dart';
 
@@ -94,9 +95,15 @@ class _FoodImportButtonState extends State<FoodImportButton> {
                       decoration: const InputDecoration(
                         labelText: 'Nombre de la fuente / base',
                         helperText:
-                            'Se conserva como procedencia de cada alimento.',
+                            'Se añade sin borrar la procedencia declarada por alimento.',
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    const Text('Composición por 100 g: kcal, macros en g, '
+                        'sodio/calcio/hierro/potasio/vitamina C en mg, '
+                        'vitaminas A y D en µg. No se convierten unidades '
+                        'ni valores aproximados. Los opcionales inválidos quedan N/D. '
+                        'Los alérgenos son declaraciones del archivo, no una verificación de ausencia.'),
                     const SizedBox(height: 12),
                     Wrap(
                       spacing: 8,
@@ -118,7 +125,7 @@ class _FoodImportButtonState extends State<FoodImportButton> {
                         contentPadding: EdgeInsets.zero,
                         title: Text(food.name),
                         subtitle: Text(
-                          '${food.nutrient("energy_kcal")?.valuePer100g.toStringAsFixed(0) ?? "-"} kcal · P ${food.nutrient("protein")?.valuePer100g.toStringAsFixed(1) ?? "-"} g · C ${food.nutrient("carbohydrate")?.valuePer100g.toStringAsFixed(1) ?? "-"} g · G ${food.nutrient("fat")?.valuePer100g.toStringAsFixed(1) ?? "-"} g',
+                          '${food.nutrient(NutrientCodes.energyKcal)?.valuePer100g.toStringAsFixed(0) ?? "-"} kcal · P ${food.nutrient(NutrientCodes.protein)?.valuePer100g.toStringAsFixed(1) ?? "-"} g · C ${food.nutrient(NutrientCodes.carbohydrate)?.valuePer100g.toStringAsFixed(1) ?? "-"} g · G ${food.nutrient(NutrientCodes.fat)?.valuePer100g.toStringAsFixed(1) ?? "-"} g',
                         ),
                       ),
                     if (preview.warnings.isNotEmpty) ...[
@@ -127,7 +134,7 @@ class _FoodImportButtonState extends State<FoodImportButton> {
                         'Revisión automática',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      for (final warning in preview.warnings.take(6))
+                      for (final warning in preview.warnings)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text('• $warning'),

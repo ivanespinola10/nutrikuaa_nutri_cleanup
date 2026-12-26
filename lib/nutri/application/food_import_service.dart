@@ -12,26 +12,72 @@ class FoodImportPreview {
   final int rowsRead;
   final int rejectedRows;
   final List<String> warnings;
+  final String? baseSourceName;
 
   const FoodImportPreview({
     required this.foods,
     required this.rowsRead,
     required this.rejectedRows,
     required this.warnings,
+    this.baseSourceName,
   });
 
   FoodImportPreview withSourceName(String sourceName) => FoodImportPreview(
     foods: foods
-        .map((food) => food.copyWith(sourceName: sourceName.trim()))
+        .map((food) {
+          final previous = food.sourceName?.trim();
+          final base = baseSourceName;
+          final replacement = sourceName.trim();
+          if (previous == null || previous.isEmpty || previous == base) {
+            return food.copyWith(sourceName: replacement);
+          }
+          if (base != null && previous.startsWith('$base · ')) {
+            return food.copyWith(
+              sourceName: replacement + previous.substring(base.length),
+            );
+          }
+          if (previous == replacement || previous.startsWith('$replacement · ')) {
+            return food;
+          }
+          return food.copyWith(sourceName: '$replacement · $previous');
+        })
         .toList(growable: false),
     rowsRead: rowsRead,
     rejectedRows: rejectedRows,
     warnings: warnings,
+    baseSourceName: sourceName.trim(),
   );
 }
 
 class FoodImportService {
   static const _required = {'name', 'energy', 'protein', 'carbs', 'fat'};
+  static const _numericUnits = {
+    'energy': NutrientUnit.kilocalorie,
+    'protein': NutrientUnit.gram,
+    'carbs': NutrientUnit.gram,
+    'fat': NutrientUnit.gram,
+    'fiber': NutrientUnit.gram,
+    'sugars': NutrientUnit.gram,
+    'sodium': NutrientUnit.milligram,
+    'calcium': NutrientUnit.milligram,
+    'iron': NutrientUnit.milligram,
+    'potassium': NutrientUnit.milligram,
+    'vitamin_a': NutrientUnit.microgram,
+    'vitamin_c': NutrientUnit.milligram,
+    'vitamin_d': NutrientUnit.microgram,
+    'serving': NutrientUnit.gram,
+  };
+  static const _optionalCodes = {
+    'fiber': NutrientCodes.fiber,
+    'sugars': NutrientCodes.sugars,
+    'sodium': NutrientCodes.sodium,
+    'calcium': NutrientCodes.calcium,
+    'iron': NutrientCodes.iron,
+    'potassium': NutrientCodes.potassium,
+    'vitamin_a': NutrientCodes.vitaminA,
+    'vitamin_c': NutrientCodes.vitaminC,
+    'vitamin_d': NutrientCodes.vitaminD,
+  };
 
   static const Map<String, List<String>> _aliases = {
     'id': ['id', 'codigo', 'código', 'food id', 'food_id'],
@@ -83,7 +129,7 @@ class FoodImportService {
     'calcium': ['calcio', 'calcium', 'calcio mg', 'calcium mg'],
     'iron': ['hierro', 'iron', 'hierro mg', 'iron mg'],
     'potassium': ['potasio', 'potassium', 'potasio mg', 'potassium mg'],
-    'vitamin_a': ['vitamina a', 'vitamin a', 'retinol'],
+    'vitamin_a': ['vitamina a', 'vitamin a'],
     'vitamin_c': ['vitamina c', 'vitamin c'],
     'vitamin_d': ['vitamina d', 'vitamin d'],
     'serving': [
@@ -125,7 +171,19 @@ class FoodImportService {
     final normalizedHeaders = rows[headerIndex]
         .map(_normalize)
         .toList(growable: false);
-    final columns = _resolveColumns(normalizedHeaders);
+    // The legacy Latin American export has two numeric IDs (ID and
+    // Alimento), while Nombre is the actual food name.
+    final legacyLatam = _isLegacyLatam(normalizedHeaders);
+    if (legacyLatam && lower.endsWith('.xlsx')) {
+      throw const FormatException(
+        'Para esta base latinoamericana usa el CSV original. Excel puede '
+        'convertir los decimales en fechas; no se recuperan valores alterados.',
+      );
+    }
+    final columns = _resolveColumns(
+      normalizedHeaders,
+      legacyLatam: legacyLatam,
+    );
     final missing = _required
         .where((key) => !columns.containsKey(key))
         .toList();
@@ -138,7 +196,13 @@ class FoodImportService {
     }
 
     final foods = <Food>[];
-    final warnings = <String>[];
+    final warnings = <String>[
+      if (normalizedHeaders.contains('retinol'))
+        'Retinol no se importa como vitamina A total: no son equivalentes.',
+      if (legacyLatam)
+        'Se conservan los campos compatibles por 100 g y la procedencia '
+        'declarada. Zinc, ácidos grasos y colesterol no se importan en este formato.',
+    ];
     final seen = <String>{};
     var rejected = 0;
     final defaultSource = sourceName?.trim().isNotEmpty == true
@@ -150,10 +214,34 @@ class FoodImportService {
       if (row.every((cell) => cell.trim().isEmpty)) continue;
 
       final name = _value(row, columns['name']).trim();
-      final energy = _number(_value(row, columns['energy']));
-      final protein = _number(_value(row, columns['protein']));
-      final carbs = _number(_value(row, columns['carbs']));
-      final fat = _number(_value(row, columns['fat']));
+      if (legacyLatam) {
+        final id = _value(row, columns['id']);
+        final oldFoodId = _value(row, normalizedHeaders.indexOf('alimento'));
+        final status = _value(row, normalizedHeaders.indexOf('estado'));
+        final flags = _value(row, normalizedHeaders.indexOf('flags'));
+        final active = _normalize(
+          _value(row, normalizedHeaders.indexOf('activo')),
+        );
+        final isActive = const {'verdadero', 'true', '1'}.contains(active);
+        if (!RegExp(r'^[0-9]+$').hasMatch(id) ||
+            id != oldFoodId ||
+            status.toUpperCase() != 'OK' ||
+            flags.isNotEmpty ||
+            !isActive) {
+          rejected++;
+          if (warnings.length < 10) {
+            warnings.add(
+              'Fila ${rowIndex + 1}: "$name" omitida por ID inconsistente, '
+              'estado, marca de revisión o inactividad.',
+            );
+          }
+          continue;
+        }
+      }
+      final energy = _number(_value(row, columns['energy']), NutrientUnit.kilocalorie);
+      final protein = _number(_value(row, columns['protein']), NutrientUnit.gram);
+      final carbs = _number(_value(row, columns['carbs']), NutrientUnit.gram);
+      final fat = _number(_value(row, columns['fat']), NutrientUnit.gram);
 
       if (name.isEmpty ||
           !_requiredNumber(energy, 1000) ||
@@ -267,26 +355,57 @@ class FoodImportService {
         100000,
       );
 
-      final serving = _boundedNumber(_value(row, columns['serving']), 10000);
+      final serving = _boundedNumber(_value(row, columns['serving']), 10000, NutrientUnit.gram);
+      final invalidOptional = <String>[
+        for (final key in _numericUnits.keys)
+          if (!_required.contains(key) &&
+              key != 'serving' &&
+              _value(row, columns[key]).isNotEmpty &&
+              !nutrients.any((n) => n.code == _optionalCodes[key]))
+            _label(key),
+        if (_value(row, columns['serving']).isNotEmpty && serving == null)
+          'porción',
+      ];
+      if (invalidOptional.isNotEmpty && warnings.length < 10) {
+        warnings.add('Fila ${rowIndex + 1}: "$name": datos opcionales '
+            'no interpretables omitidos (N/D): ${invalidOptional.join(', ')}.');
+      }
       final rowSource = _nullable(_value(row, columns['source']));
       final rowCountry = _nullable(_value(row, columns['country']));
+      final originalAllergens = _value(row, columns['allergens']);
+      final originalGroup = _value(row, normalizedHeaders.indexOf('grupo txt'));
+      final notes = [
+        if (_value(row, columns['notes']).isNotEmpty)
+          _value(row, columns['notes']),
+        if (legacyLatam) ...[
+          if (rowCountry != null) 'Origen declarado: $rowCountry',
+          if (rowSource != null) 'Código de procedencia: $rowSource',
+          if (originalGroup.isNotEmpty) 'Grupo original: $originalGroup',
+          if (originalAllergens.isNotEmpty)
+            'Alérgenos declarados en archivo: $originalAllergens',
+        ],
+      ].join(' · ');
 
       foods.add(
         Food(
           name: name,
           brand: brand,
-          countryCode: (rowCountry ?? countryCode)?.trim().toUpperCase(),
+          countryCode: legacyLatam
+              ? null
+              : (rowCountry ?? countryCode)?.trim().toUpperCase(),
           sourceType: FoodSourceType.imported,
-          sourceName: rowSource ?? defaultSource,
+          sourceName: legacyLatam
+              ? [defaultSource, if (rowCountry != null) rowCountry].join(' · ')
+              : rowSource ?? defaultSource,
           sourceFoodId: _nullable(_value(row, columns['id'])),
           sourceRelease:
               'Importación local ${DateTime.now().toIso8601String().substring(0, 10)}',
           servingQuantity: serving,
           servingUnit: serving == null ? null : 'g',
           householdMeasure: _nullable(_value(row, columns['measure'])),
-          notes: _nullable(_value(row, columns['notes'])),
+          notes: _nullable(notes),
           nutrients: nutrients,
-          allergens: _allergens(_value(row, columns['allergens'])),
+          allergens: _allergens(originalAllergens),
         ),
       );
     }
@@ -301,6 +420,7 @@ class FoodImportService {
       rowsRead: rows.length - headerIndex - 1,
       rejectedRows: rejected,
       warnings: warnings,
+      baseSourceName: defaultSource,
     );
   }
 
@@ -350,10 +470,10 @@ class FoodImportService {
       IntCellValue() => value.value.toString(),
       DoubleCellValue() => value.value.toString(),
       BoolCellValue() => value.value ? 'true' : 'false',
-      DateCellValue() => '${value.day}.${value.month}',
-      TimeCellValue() => '${value.hour}:${value.minute}:${value.second}',
-      DateTimeCellValue() => '${value.day}.${value.month}',
-      FormulaCellValue() => value.formula,
+      DateCellValue() => '',
+      TimeCellValue() => '',
+      DateTimeCellValue() => '',
+      FormulaCellValue() => '',
     };
   }
 
@@ -381,8 +501,8 @@ class FoodImportService {
     for (var index = 0; index < limit; index++) {
       final headers = rows[index].map(_normalize).toSet();
       var score = 0;
-      for (final aliases in _aliases.values) {
-        if (aliases.map(_normalize).any(headers.contains)) score++;
+      for (final key in _aliases.keys) {
+        if (headers.any((header) => _matchesHeader(key, header))) score++;
       }
       if (score > bestScore) {
         bestScore = score;
@@ -392,18 +512,67 @@ class FoodImportService {
     return bestIndex;
   }
 
-  Map<String, int> _resolveColumns(List<String> headers) {
+  bool _isLegacyLatam(List<String> headers) {
+    const signature = {
+      'id', 'alimento', 'nombre', 'grupo', 'grupo txt', 'pais',
+      'procedencia', 'tipo', 'calorias', 'proteinas', 'hidratos', 'lipidos',
+      'activo', 'estado', 'flags',
+    };
+    // Only disambiguate a known schema, not a generic ambiguous import.
+    return signature.every((header) => headers.where((h) => h == header).length == 1);
+  }
+
+  Map<String, int> _resolveColumns(
+    List<String> headers, {
+    required bool legacyLatam,
+  }) {
     final result = <String, int>{};
     for (final entry in _aliases.entries) {
-      final aliases = entry.value.map(_normalize).toSet();
       for (var index = 0; index < headers.length; index++) {
-        if (aliases.contains(headers[index])) {
+        if (legacyLatam && entry.key == 'name' && headers[index] == 'alimento') {
+          continue;
+        }
+        if (_matchesHeader(entry.key, headers[index])) {
+          if (result.containsKey(entry.key)) {
+            throw FormatException('Columnas duplicadas para ${_label(entry.key)}.');
+          }
           result[entry.key] = index;
-          break;
+        } else if (_hasUnsupportedNumericHeader(entry.key, headers[index])) {
+          throw FormatException('Unidad o base no compatible: "${headers[index]}". '
+              'Usa las unidades indicadas por 100 g.');
         }
       }
     }
     return result;
+  }
+
+  bool _matchesHeader(String key, String header) {
+    final aliases = _aliases[key]!.map(_normalize).toSet();
+    if (aliases.contains(header)) return true;
+    final unit = _numericUnits[key];
+    if (unit == null) return false;
+    final clean = header.replaceAll(RegExp(r'[()]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ').trim();
+    for (final alias in aliases) {
+      for (final suffix in _unitAliases(unit)) {
+        if (clean == '$alias $suffix') return true;
+        if (key != 'serving' &&
+            (clean == '$alias $suffix/100 g' ||
+             clean == '$alias $suffix/100g' ||
+             clean == '$alias $suffix por 100 g')) return true;
+      }
+    }
+    return false;
+  }
+
+  bool _hasUnsupportedNumericHeader(String key, String header) {
+    if (!_numericUnits.containsKey(key)) return false;
+    final clean = header.replaceAll(RegExp(r'[()]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ').trim();
+    return _aliases[key]!.map(_normalize).any((alias) =>
+        clean.startsWith('$alias ') &&
+        RegExp(r'^(?:g|gr|mg|µg|μg|ug|mcg|kcal|kj|iu|ui|%|por|per)(?:\b|/|$)')
+            .hasMatch(clean.substring(alias.length + 1)));
   }
 
   String _value(List<String> row, int? index) =>
@@ -411,36 +580,33 @@ class FoodImportService {
       ? ''
       : row[index].trim();
 
-  double? _number(String raw) {
-    var value = raw.trim().replaceAll('\u00a0', '').replaceAll(' ', '');
-    value = value.replaceAll(
-      RegExp(
-        r'(kcal|kj|mg|mcg|µg|ug|gramos|grams|gr|g)$',
-        caseSensitive: false,
-      ),
-      '',
-    );
-    if (value.isEmpty || value == '-1' || value == '-1.0' || value == '-1,0')
+  static Set<String> _unitAliases(NutrientUnit unit) => switch (unit) {
+    NutrientUnit.kilocalorie => {'kcal'},
+    NutrientUnit.gram => {'g', 'gr', 'gramos', 'grams'},
+    NutrientUnit.milligram => {'mg'},
+    NutrientUnit.microgram => {'µg', 'μg', 'ug', 'mcg'},
+    NutrientUnit.internationalUnit => {'iu', 'ui'},
+  };
+
+  double? _number(String raw, NutrientUnit expectedUnit) {
+    // No thousands separators, ranges, qualifiers, percentages or implicit
+    // unit conversions. A comma or dot is interpreted as a decimal mark.
+    final match = RegExp(
+      r'^([+-]?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)(?:[eE][+-]?[0-9]+)?)\s*([a-zA-Zµμ]*)$',
+    ).firstMatch(raw.trim());
+    if (match == null) return null;
+    final suffix = match.group(2)!.toLowerCase();
+    if (suffix.isNotEmpty && !_unitAliases(expectedUnit).contains(suffix)) {
       return null;
-    final comma = value.lastIndexOf(',');
-    final dot = value.lastIndexOf('.');
-    if (comma >= 0 && dot >= 0) {
-      if (comma > dot) {
-        value = value.replaceAll('.', '').replaceAll(',', '.');
-      } else {
-        value = value.replaceAll(',', '');
-      }
-    } else if (comma >= 0) {
-      value = value.replaceAll(',', '.');
     }
-    value = value.replaceAll(RegExp(r'[^0-9eE+\-.]'), '');
-    return double.tryParse(value);
+    final value = double.tryParse(match.group(1)!.replaceAll(',', '.'));
+    return value != null && value.isFinite && value >= 0 ? value : null;
   }
 
   bool _requiredNumber(double? value, double max) =>
       value != null && value.isFinite && value >= 0 && value <= max;
-  double? _boundedNumber(String raw, double max) {
-    final value = _number(raw);
+  double? _boundedNumber(String raw, double max, NutrientUnit unit) {
+    final value = _number(raw, unit);
     return value == null || !value.isFinite || value < 0 || value > max
         ? null
         : value;
@@ -453,7 +619,7 @@ class FoodImportService {
     String raw,
     double max,
   ) {
-    final value = _boundedNumber(raw, max);
+    final value = _boundedNumber(raw, max, unit);
     if (value != null)
       nutrients.add(NutrientValue(code: code, valuePer100g: value, unit: unit));
   }
@@ -479,7 +645,8 @@ class FoodImportService {
       else if (item.contains('almendra') ||
           item.contains('nuez') ||
           item.contains('avellana') ||
-          item.contains('tree nut'))
+          item.contains('tree nut') ||
+          item == 'frutos secos')
         result.add('tree_nuts');
       else if (item.contains('soja') || item.contains('soy'))
         result.add('soy');

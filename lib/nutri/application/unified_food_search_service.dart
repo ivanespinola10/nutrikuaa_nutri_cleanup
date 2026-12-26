@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import '../data/nutri_database.dart';
 import '../data/official_food_catalog.dart';
 import '../domain/food.dart';
@@ -97,7 +98,10 @@ class UnifiedFoodSearchService {
                 .toList();
           }
         }
-      } catch (_) {
+      } catch (error) {
+        if (const bool.fromEnvironment('NUTRI_CLINICAL_QA_LOGS') && Uri.base.host == '127.0.0.1') {
+          debugPrint('NUTRI_QA catalog search failed (${error.runtimeType})');
+        }
         curated = const [];
         official = const [];
       }

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -170,6 +171,47 @@ void main() {
     },
   );
 
+  test('recipe portfolio validates input and finds literal descriptions', () async {
+    final recipes = RecipeService();
+    final food = await FoodLibraryService().addProfessionalFood(
+      name: 'Arroz de prueba',
+      nutrients: const [],
+    );
+    final inputs = [RecipeIngredientInput(foodId: food, quantityGrams: 150)];
+    await expectLater(
+      recipes.create(Recipe(name: 'Inválida', servings: double.nan), inputs),
+      throwsArgumentError,
+    );
+    await expectLater(
+      recipes.create(Recipe(name: 'Inválida', yieldGrams: -1), inputs),
+      throwsArgumentError,
+    );
+    await expectLater(
+      recipes.create(Recipe(name: 'Inválida'), [
+        RecipeIngredientInput(foodId: food, quantityGrams: double.infinity),
+      ]),
+      throwsArgumentError,
+    );
+    await expectLater(
+      recipes.create(Recipe(name: 'Vacía'), []),
+      throwsArgumentError,
+    );
+    expect(await recipes.search('', limit: null), isEmpty);
+    final id = await recipes.create(
+      Recipe(name: 'Arroz cocido', servings: 2, yieldGrams: 200,
+          description: 'Guarnición 100% casera'),
+      inputs,
+    );
+    expect((await recipes.search('100%')).single.id, id);
+    expect(await recipes.search('_'), isEmpty);
+    expect((await recipes.getById(id))!.usedInPlan, isFalse);
+    await expectLater(
+      recipes.update(Recipe(id: id, name: 'Inválida', yieldGrams: double.infinity), inputs),
+      throwsArgumentError,
+    );
+    expect((await recipes.getById(id))!.recipe.yieldGrams, 200);
+  });
+
   test('complete local-first nutrition backend flow', () async {
     final officialCatalog = OfficialFoodCatalog(open: () async => officialDb);
 
@@ -271,6 +313,30 @@ void main() {
       recipeId: recipeId,
       servings: 1,
     );
+
+    expect((await recipeService.getById(recipeId))!.usedInPlan, isTrue);
+    final replacement = [
+      RecipeIngredientInput(foodId: localYogurtId, quantityGrams: 200),
+    ];
+    await expectLater(
+      recipeService.update(
+        Recipe(id: recipeId, name: 'Cambio bloqueado'),
+        replacement,
+      ),
+      throwsStateError,
+    );
+    await expectLater(recipeService.delete(recipeId), throwsStateError);
+    final copyId = await recipeService.duplicate(recipeId);
+    expect(copyId, isNot(recipeId));
+    final copy = (await recipeService.getById(copyId))!;
+    expect(copy.usedInPlan, isFalse);
+    expect(copy.items, hasLength(2));
+    await recipeService.update(
+      Recipe(id: copyId, name: 'Copia editable'),
+      replacement,
+    );
+    expect((await recipeService.getById(copyId))!.items.single.quantityGrams, 200);
+    expect((await recipeService.getById(recipeId))!.items, hasLength(2));
 
     final shopping = await ShoppingListService().forPlan(planId);
     expect(shopping, hasLength(2));
@@ -866,7 +932,21 @@ void main() {
       dayIndex: 0,
       name: 'Desayuno',
     );
-    await plans.addRecipe(mealId: breakfast, recipeId: recipeId, servings: 1);
+    final chosen = summary.perServing.scaled(2.5);
+    expect(chosen.completeValue(NutrientCodes.energyKcal), closeTo(525, 0.001));
+    await expectLater(
+      plans.addRecipe(mealId: breakfast, recipeId: recipeId, servings: double.nan),
+      throwsArgumentError,
+    );
+    await expectLater(
+      plans.addFood(mealId: breakfast, foodId: eggId, quantityGrams: double.infinity),
+      throwsArgumentError,
+    );
+    final addedId = await plans.addRecipe(mealId: breakfast, recipeId: recipeId, servings: 1);
+    await expectLater(
+      plans.updateRecipeServings(mealItemId: addedId, servings: double.infinity),
+      throwsArgumentError,
+    );
 
     final planSummary = await PlanNutritionService().calculate(planId);
     expect(
@@ -1268,6 +1348,38 @@ void main() {
 
     expect(bytes.length, greaterThan(1000));
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+  });
+
+  test('incomplete current backup is rejected before deleting local data', () async {
+    final patients = PatientRepository();
+    await patients.create(Patient(firstName: 'Keep', lastName: 'Patient'));
+    final backup = NutriBackupService();
+    final original = await backup.exportBackup();
+    final payload = jsonDecode(utf8.decode(original)) as Map<String, dynamic>;
+    (payload['tables'] as Map<String, dynamic>).remove('patients');
+    final incomplete = Uint8List.fromList(utf8.encode(jsonEncode(payload)));
+
+    await expectLater(backup.inspect(incomplete), throwsFormatException);
+    await expectLater(backup.restoreBackup(incomplete), throwsFormatException);
+    final remaining = await patients.search('', activeOnly: false);
+    expect(remaining.single.displayName, 'Keep Patient');
+  });
+
+  test('version two backup remains restorable without new history tables', () async {
+    final patients = PatientRepository();
+    await patients.create(Patient(firstName: 'Legacy', lastName: 'Patient'));
+    final backup = NutriBackupService();
+    final payload = jsonDecode(utf8.decode(await backup.exportBackup()))
+        as Map<String, dynamic>;
+    payload['backup_version'] = 2;
+    final tables = payload['tables'] as Map<String, dynamic>;
+    tables.remove('patient_encounters');
+    tables.remove('patient_observations');
+    final legacy = Uint8List.fromList(utf8.encode(jsonEncode(payload)));
+    final result = await backup.restoreBackup(legacy);
+    expect(result.patientCount, 1);
+    expect((await patients.search('', activeOnly: false)).single.displayName,
+        'Legacy Patient');
   });
 
   test('V0.8.1 encrypted backup round-trip rejects wrong password', () async {

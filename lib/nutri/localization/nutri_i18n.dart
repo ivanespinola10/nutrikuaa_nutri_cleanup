@@ -28,6 +28,51 @@ class NutriI18n {
   static String meal(String canonical) => t(canonical);
 
   static const Map<String, Map<String, String>> _translations = {
+    'Mostrar más recetas': {
+      'en': 'Show more recipes',
+      'pt': 'Mostrar mais receitas',
+    },
+    'No se pudo calcular esta receta. Revisa sus ingredientes.': {
+      'en': 'Unable to calculate this recipe. Review its ingredients.',
+      'pt': 'Não foi possível calcular esta receita. Revise os ingredientes.',
+    },
+    'Aporte estimado de las porciones elegidas': {
+      'en': 'Estimated nutrition for selected servings',
+      'pt': 'Contribuição estimada das porções escolhidas',
+    },
+    'No hay recetas que coincidan.': {
+      'en': 'No matching recipes.',
+      'pt': 'Nenhuma receita correspondente.',
+    },
+    'Receta utilizada en un plan': {
+      'en': 'Recipe used in a plan',
+      'pt': 'Receita utilizada em um plano',
+    },
+    'Duplica la receta para editarla sin alterar el plan original.': {
+      'en': 'Duplicate this recipe to edit it without changing the original plan.',
+      'pt': 'Duplique a receita para editá-la sem alterar o plano original.',
+    },
+    'Falta un ingrediente de esta receta.': {
+      'en': 'An ingredient is missing from this recipe.',
+      'pt': 'Falta um ingrediente desta receita.',
+    },
+    'El rendimiento debe ser mayor que cero.': {
+      'en': 'Yield must be greater than zero.',
+      'pt': 'O rendimento deve ser maior que zero.',
+    },
+    'Peso final por porción: {grams} g': {
+      'en': 'Final weight per serving: {grams} g',
+      'pt': 'Peso final por porção: {grams} g',
+    },
+    'Por 100 g de rendimiento final, sin ajuste por retención de nutrientes.': {
+      'en': 'Per 100 g of final yield, without nutrient retention adjustment.',
+      'pt': 'Por 100 g de rendimento final, sem ajuste de retenção de nutrientes.',
+    },
+    'parcial': {'en': 'partial', 'pt': 'parcial'},
+    'Composición incompleta en {count} día(s). Los subtotales parciales no confirman el cumplimiento de objetivos.': {
+      'en': 'Incomplete composition on {count} day(s). Partial subtotals do not confirm target achievement.',
+      'pt': 'Composição incompleta em {count} dia(s). Subtotais parciais não confirmam o cumprimento das metas.',
+    },
     'Todavía no hay pacientes. Crea el primero para empezar a planificar.': {
       'en': 'There are no patients yet. Create one to start planning.',
       'pt': 'Ainda não há pacientes. Crie um para começar a planejar.',
@@ -39,6 +84,10 @@ class NutriI18n {
     'Revisar y exportar': {
       'en': 'Review and export',
       'pt': 'Revisar e exportar',
+    },
+    'Días con comidas: {count} de 7': {
+      'en': 'Days with meals: {count} of 7',
+      'pt': 'Dias com refeições: {count} de 7',
     },
     'Días planificados: {count} de 7': {
       'en': 'Planned days: {count} of 7',
@@ -122,6 +171,16 @@ class NutriI18n {
     },
     'Paciente': {'en': 'Patient', 'pt': 'Paciente'},
     'Semana': {'en': 'Week', 'pt': 'Semana'},
+    'Elegir semana': {'en': 'Choose week', 'pt': 'Escolher semana'},
+    'Mes anterior': {'en': 'Previous month', 'pt': 'Mês anterior'},
+    'Mes siguiente': {'en': 'Next month', 'pt': 'Próximo mês'},
+    'Semana actual': {'en': 'Current week', 'pt': 'Semana atual'},
+    'Abrir semana': {'en': 'Open week', 'pt': 'Abrir semana'},
+    'Crear semana': {'en': 'Create week', 'pt': 'Criar semana'},
+    'Ya hay un plan para esta semana.': {
+      'en': 'A plan already exists for this week.',
+      'pt': 'Já existe um plano para esta semana.',
+    },
     'Nueva semana': {'en': 'New week', 'pt': 'Nova semana'},
     'Duplicar semana': {'en': 'Duplicate week', 'pt': 'Duplicar semana'},
     'Lista de compras': {'en': 'Shopping list', 'pt': 'Lista de compras'},
@@ -701,6 +760,22 @@ class NutriI18n {
     'Configuración guardada.': {
       'en': 'Settings saved.',
       'pt': 'Configurações salvas.',
+    },
+    'No se pudo generar el respaldo cifrado.': {
+      'en': 'Could not create the encrypted backup.',
+      'pt': 'Não foi possível criar o backup criptografado.',
+    },
+    'No se pudo desbloquear el respaldo. Verifica la contraseña o el archivo. No se modificaron tus datos.': {
+      'en': 'Could not unlock the backup. Check its password or file. Your data was not modified.',
+      'pt': 'Não foi possível desbloquear o backup. Verifique a senha ou o arquivo. Seus dados não foram alterados.',
+    },
+    'No se pudo comprobar el respaldo. No se modificaron tus datos.': {
+      'en': 'Could not verify the backup. Your data was not modified.',
+      'pt': 'Não foi possível verificar o backup. Seus dados não foram alterados.',
+    },
+    'No se pudo completar la restauración. Comprueba tus datos antes de volver a intentarlo.': {
+      'en': 'Could not complete the restore. Check your data before trying again.',
+      'pt': 'Não foi possível concluir a restauração. Verifique seus dados antes de tentar novamente.',
     },
     'Backup generado.': {'en': 'Backup created.', 'pt': 'Backup criado.'},
     'Restaurar': {'en': 'Restore', 'pt': 'Restaurar'},
