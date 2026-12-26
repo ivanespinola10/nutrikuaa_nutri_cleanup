@@ -142,7 +142,7 @@ async function chooseEncryptedBackup(page, backup, value) {
   ]);
   await chooser.setFiles({name: backup.name, mimeType: 'application/octet-stream', buffer: backup.bytes});
   await enterPassword(page, 'Contraseña del backup', value);
-  await page.getByRole('button', {name: 'Ingresar a mi espacio', exact: true}).click();
+  await page.getByRole('button', {name: 'Desbloquear', exact: true}).click();
 }
 async function verifyPersistedCiphertext(page) {
   // Inspect the real OPFS file read-only while the vault is still locked.
