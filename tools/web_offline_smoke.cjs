@@ -185,10 +185,15 @@ async function verifyPersistedCiphertext(page) {
       await page.getByText(message, {exact: false}).first().waitFor({timeout: 15000});
       return state;
     };
-    const help = page.getByText('¿Cómo protejo mis datos?', {exact: false}).first();
-    await help.click({timeout: 45000});
-    await page.getByText('Si borrás los datos del sitio', {exact: false}).first().waitFor({timeout: 15000});
+    // Wait for inspection to replace the loading layout before clicking the tile.
+    await page.getByRole('button', {name: 'Comenzar gratis', exact:true}).waitFor({timeout:45000});
+    await storageStatus();
+    const help = page.getByRole('button', {name: '¿Cómo protejo mis datos?', exact:true});
+    const warning = page.getByText('Si borrás los datos del sitio', {exact:false}).first();
+    await help.click({timeout:45000});
+    await warning.waitFor({timeout:15000});
     await help.click();
+    await warning.waitFor({state:'hidden',timeout:15000});
     await waitForStatus(page, 'persistenceChecks', 1, 15000);
     if ((await storageStatus()) !== true) {
       await page.getByRole('button', {name: 'Pedir al navegador que conserve mis datos'}).click();
