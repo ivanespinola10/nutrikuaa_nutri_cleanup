@@ -42,6 +42,7 @@ class NutriLicenseConfig {
       bool.fromEnvironment('NUTRI_DODO_LOOPBACK_QA');
   static const String qaServiceUrl =
       'http://127.0.0.1:5001/demo-nutri-dodo/us-central1/nutriLicense';
+  static const String liveProductId = 'pdt_0NuzyzqOzYLoq6nOs3HEt';
   static const String qaProductId = 'pdt_0NuwT0xNsZkAGtbRvBZPU';
   static const String qaCheckoutUrl =
       'https://test.checkout.dodopayments.com/buy/pdt_0NuwT0xNsZkAGtbRvBZPU?quantity=1';
@@ -81,8 +82,7 @@ class NutriLicenseConfig {
     return NutriBuildInfo.isProduction &&
         allowLiveEnvironment &&
         !NutriBuildInfo.previewRequested &&
-        productId != qaProductId &&
-        RegExp(r'^pdt_[a-zA-Z0-9_-]+$').hasMatch(productId) &&
+        productId == liveProductId &&
         licensePublicKeyBase64 != '1PhTYPNfXqtV+9/Bn3uCbVXmZ/skLSFDkY/Yat4IQfs=' &&
         licenseServiceUrl ==
             'https://us-central1-nutrikuaa-nutri.cloudfunctions.net/nutriLicense';

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { acceptsOrigin, validTarget, sameTarget } = require('../lib/license_policy');
 const qa = 'pdt_0NuwT0xNsZkAGtbRvBZPU';
-const product = 'pdt_example';
+const product = 'pdt_0NuzyzqOzYLoq6nOs3HEt';
 test('live excludes QA product, emulator and missing flags', () => {
   assert.ok(validTarget('live', true, product, false));
   assert.ok(validTarget('test', false, qa, true));
@@ -12,6 +12,7 @@ test('live excludes QA product, emulator and missing flags', () => {
   assert.ok(!validTarget('live', false, product, false));
   assert.ok(!validTarget('sandbox', true, product, false));
   assert.ok(!validTarget('live', true, '', false));
+  assert.ok(!validTarget('live', true, 'pdt_other_product', false));
 });
 test('cached licenses require matching product and scope', () => {
   const row = {product_id: product};

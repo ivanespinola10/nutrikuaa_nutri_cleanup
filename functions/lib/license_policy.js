@@ -1,6 +1,8 @@
 'use strict';
 const { dodoBaseUrl } = require('./license_core');
 
+const LIVE_PRODUCT_ID = 'pdt_0NuzyzqOzYLoq6nOs3HEt';
+
 function liveMode(environment) {
   return dodoBaseUrl(environment, true) === 'https://live.dodopayments.com';
 }
@@ -19,7 +21,7 @@ function acceptsOrigin(origin, configured, environment) {
 function validTarget(environment, allowLive, product, emulator) {
   if (!/^pdt_[a-zA-Z0-9_-]+$/.test(product)) return false;
   if (!liveMode(environment)) return !allowLive;
-  return allowLive === true && !emulator && product !== 'pdt_0NuwT0xNsZkAGtbRvBZPU';
+  return allowLive === true && !emulator && product === LIVE_PRODUCT_ID;
 }
 
 function sameTarget(record, product, environment) {

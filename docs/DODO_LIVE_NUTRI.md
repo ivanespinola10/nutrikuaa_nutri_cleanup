@@ -1,0 +1,20 @@
+# Nutrikuaa Nutri Premium · Preparación LIVE
+
+Producto confirmado en el panel LIVE por Iván el 27 de diciembre de 2026.
+- ID: `pdt_0NuzyzqOzYLoq6nOs3HEt`
+- Precio base: USD 39,90, pago único.
+- Licencia automática por correo, sin vencimiento, tres activaciones.
+- Los duplicados quedaron archivados según el titular.
+- Enlace previsto: https://checkout.dodopayments.com/buy/pdt_0NuzyzqOzYLoq6nOs3HEt?quantity=1
+
+## Estado
+
+El cliente y servidor solo aceptan este producto en LIVE. El producto/clave pública QA son independientes. El archivo `config/dodo_live_pending.json` contiene los parámetros públicos y mantiene los cobros bloqueados. La clave pública de producción aún debe generarse. El enlace debe contrastarse con Compartir, y el titular debe verificar el estado de aprobación y disponibilidad del producto en Dodo. No publicar todavía el enlace de compra.
+
+## Preparación pendiente
+
+En el proyecto Firebase `nutrikuaa-nutri`, comprobar si existen las versiones de los secretos `NUTRI_LICENSE_SIGNING_PRIVATE_KEY_PEM` y `NUTRI_LICENSE_HASH_SECRET`. Si existen, preservar las claves y recuperar la clave pública correspondiente por una vía segura. Para una primera instalación, generar un par Ed25519 independiente y un secreto aleatorio de 32 bytes en el equipo autorizado, conservarlos de forma segura y usar Firebase Secret Manager. No copiar las claves QA, no incluir secretos en Git ni compartirlos en chat. Las operaciones de licencia usan la API de licencias con la propia clave del comprador; esta integración no requiere copiar el API token de Pro.
+
+En `functions/.env.nutrikuaa-nutri` configurar el ID LIVE, `NUTRI_DODO_ENVIRONMENT=live`, `NUTRI_ALLOW_LIVE_DODO=false` inicialmente y los orígenes exactos `https://nutri.nutrikuaa.com,https://nutrikuaa-nutri.web.app`. Desplegar reglas y función selectivamente solo en el proyecto Nutri. Antes de habilitar LIVE, completar la aceptación clínica descrita en RELEASE_READINESS_1.0.md, verificar el catálogo empaquetado y los respaldos; validar la función, la experiencia de activación y la disponibilidad comercial. Cambiar los flags solo para el release aprobado. No alterar Pro ni su proyecto Firebase.
+
+La publicación y habilitación de cobros siguen pendientes.
