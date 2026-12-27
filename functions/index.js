@@ -225,8 +225,13 @@ async function activate({ licenseKey, installationId, licenseKeyHash, recordId }
   });
 
   if (state.kind === 'active') {
+    // Recheck this exact installation without consuming a second activation.
+    const verified = await validate({ licenseKey, recordId });
+    if (!verified.valid) {
+      throw new HttpError(403, 'LICENSE_INVALID', 'License is no longer active.');
+    }
     return {
-      token: state.data.token,
+      token: verified.token,
       product_id: state.data.product_id,
       instance_id: state.data.instance_id,
       idempotent: true,
@@ -375,16 +380,29 @@ async function validate({ licenseKey, recordId }) {
     },
     200,
   );
-  const valid = result?.valid === true;
+  if (typeof result?.valid !== 'boolean') {
+    throw new HttpError(503, 'VALIDATION_UNAVAILABLE', 'License validity could not be confirmed.');
+  }
+  const valid = result.valid;
+
+  async function saveValidation(change) {
+    await db.runTransaction(async (tx) => {
+      const current = (await tx.get(ref)).data();
+      if (current?.state !== 'active' || current.instance_id !== record.instance_id) {
+        throw new HttpError(409, 'INSTALLATION_CHANGED', 'Installation changed during validation.');
+      }
+      checkRecord(current);
+      tx.set(ref, change, { merge: true });
+    });
+  }
 
   if (!valid) {
-    await ref.set(
+    await saveValidation(
       {
         state: 'invalid',
         token: FieldValue.delete(),
         updated_at: FieldValue.serverTimestamp(),
       },
-      { merge: true },
     );
     return { valid: false };
   }
@@ -396,14 +414,11 @@ async function validate({ licenseKey, recordId }) {
     installationId: record.installation_id,
   });
   const token = signEntitlement(payload, signingPrivateKey.value());
-  await ref.set(
-    {
-      token,
-      last_validated_at: FieldValue.serverTimestamp(),
-      updated_at: FieldValue.serverTimestamp(),
-    },
-    { merge: true },
-  );
+  await saveValidation({
+    token,
+    last_validated_at: FieldValue.serverTimestamp(),
+    updated_at: FieldValue.serverTimestamp(),
+  });
 
   return { valid: true, token };
 }
