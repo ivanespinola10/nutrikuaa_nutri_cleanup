@@ -1,0 +1,23 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nutrikuaa_app/nutri/application/commercial_access.dart';
+import 'package:nutrikuaa_app/nutri/ui/license_settings_card.dart';
+
+void main() {
+  testWidgets('an unconfigured demo cannot sell or activate', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: LicenseSettingsCard(access: CommercialAccess.free())),
+    ));
+    expect(find.textContaining('3 pacientes activos'), findsOneWidget);
+    expect(find.textContaining('Comprar Premium'), findsNothing);
+    expect(find.textContaining('Activar Premium'), findsNothing);
+  });
+
+  testWidgets('Premium never asks for another purchase', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: LicenseSettingsCard(access: CommercialAccess.premium())),
+    ));
+    expect(find.text('Premium'), findsOneWidget);
+    expect(find.textContaining('Comprar Premium'), findsNothing);
+  });
+}

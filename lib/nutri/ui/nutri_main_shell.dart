@@ -338,6 +338,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                         key: ValueKey('patients-$_dataEpoch'),
                         refreshToken: _patientRefreshToken,
                         onPlanForPatient: _planForPatient,
+                        onAccessChanged: widget.onAccessChanged,
                         access: widget.access,
                       ),
                       RecipeEditorPage(
@@ -392,6 +393,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                 key: ValueKey('patients-$_dataEpoch'),
                 refreshToken: _patientRefreshToken,
                 onPlanForPatient: _planForPatient,
+                onAccessChanged: widget.onAccessChanged,
                 access: widget.access,
               ),
               RecipeEditorPage(

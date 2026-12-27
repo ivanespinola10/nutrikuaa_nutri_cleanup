@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'license_settings_card.dart';
+import '../licensing/nutri_license_config.dart';
 import '../localization/nutri_i18n.dart';
 
 import '../application/commercial_access.dart';
@@ -16,11 +18,13 @@ class PatientWorkspacePage extends StatefulWidget {
   final int refreshToken;
   final ValueChanged<int>? onPlanForPatient;
   final CommercialAccess access;
+  final ValueChanged<CommercialAccess>? onAccessChanged;
 
   const PatientWorkspacePage({
     super.key,
     this.refreshToken = 0,
     this.onPlanForPatient,
+    this.onAccessChanged,
     this.access = const CommercialAccess.free(),
   });
 
@@ -493,19 +497,38 @@ class _PatientWorkspacePageState extends State<PatientWorkspacePage> {
   }
 
   void _showFreePatientLimit() {
+    final canActivate = widget.onAccessChanged != null &&
+        NutriLicenseConfig.isActivationConfigured;
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Límite de la versión gratuita'),
-        content: const Text(
-          'Nutrikuaa Nutri Gratis permite hasta 3 pacientes activos. '
-          'Puedes archivar un paciente sin eliminar sus datos o activar '
-          'Premium para trabajar con pacientes activos ilimitados.',
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        title: const Text('Ya tenés 3 pacientes activos'),
+        content: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Podés archivar un paciente sin borrar su ficha para '
+                  'seguir usando la versión gratuita.'),
+              if (canActivate)
+                LicenseSettingsCard(
+                  access: widget.access,
+                  onAccessChanged: (access) {
+                    if (!mounted || !dialogContext.mounted) return;
+                    Navigator.pop(dialogContext);
+                    widget.onAccessChanged?.call(access);
+                    _message('Premium activo. Volvé a guardar la ficha.');
+                  },
+                ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Entendido'),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Volver a la ficha'),
           ),
         ],
       ),
