@@ -18,6 +18,14 @@ const {
   signEntitlement,
 } = require('./lib/license_core');
 
+const { liveMode, acceptsOrigin, validTarget, sameTarget } = require('./lib/license_policy');
+
+function checkRecord(record) {
+  if (!sameTarget(record, productId.value().trim(), dodoEnvironment.value())) {
+    throw new HttpError(403, 'WRONG_PRODUCT', 'Activation belongs to a different product or environment.');
+  }
+}
+
 initializeApp();
 const db = getFirestore();
 
@@ -58,10 +66,7 @@ function setCors(req, res) {
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean);
-  const localhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
-  if (!configured.includes(origin) && !localhost) {
-    return false;
-  }
+  if (!acceptsOrigin(origin, configured, dodoEnvironment.value())) return false;
 
   res.set('Access-Control-Allow-Origin', origin);
   res.set('Vary', 'Origin');
@@ -191,6 +196,7 @@ async function activate({ licenseKey, installationId, licenseKeyHash, recordId }
     const snap = await tx.get(ref);
     if (snap.exists) {
       const existing = snap.data();
+      checkRecord(existing);
       if (existing.state === 'active' && existing.token) {
         return { kind: 'active', data: existing };
       }
@@ -206,6 +212,7 @@ async function activate({ licenseKey, installationId, licenseKeyHash, recordId }
       ref,
       {
         state: 'pending',
+        environment: liveMode(dodoEnvironment.value()) ? 'live' : 'test',
         product_id: expectedProductId,
         license_hash: licenseKeyHash,
         installation_id: installationId,
@@ -359,6 +366,7 @@ async function validate({ licenseKey, recordId }) {
   }
 
   const record = snap.data();
+  checkRecord(record);
   const result = await dodoRequest(
     '/licenses/validate',
     {
@@ -406,6 +414,7 @@ async function deactivate({ licenseKey, recordId }) {
   if (!snap.exists) {
     throw new HttpError(404, 'ACTIVATION_NOT_FOUND', 'No installation matches this key.');
   }
+  checkRecord(snap.data());
   if (snap.data().state === 'deactivated') {
     return { deactivated: true, already_inactive: true };
   }
@@ -462,6 +471,10 @@ exports.nutriLicense = onRequest(
     try {
       // Enforce the environment guard for all operations, including cached activations.
       dodoBaseUrl(dodoEnvironment.value(), allowLive.value());
+      if (!validTarget(dodoEnvironment.value(), allowLive.value(), productId.value().trim(),
+        process.env.FUNCTIONS_EMULATOR === 'true' || Boolean(process.env.FIRESTORE_EMULATOR_HOST))) {
+        throw new HttpError(503, 'INVALID_TARGET', 'License configuration unavailable.');
+      }
       const input = normalizeRequest(req.body);
       const secret = hashSecret.value();
       const keyHash = licenseHash(secret, input.licenseKey);

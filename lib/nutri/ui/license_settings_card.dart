@@ -183,6 +183,7 @@ class _LicenseSettingsCardState extends State<LicenseSettingsCard> {
     }
     final premium = widget.access.isPremium;
     final activationReady = NutriLicenseConfig.isActivationConfigured;
+    final canBuy = !premium && NutriLicenseConfig.checkoutUrl.isNotEmpty;
 
     return Card(
       child: Padding(
@@ -212,18 +213,18 @@ class _LicenseSettingsCardState extends State<LicenseSettingsCard> {
             const SizedBox(height: 6),
             Text(
               premium
-                  ? 'Premium está autorizado mediante un permiso firmado que '
-                    'puede verificarse localmente sin iniciar sesión.'
-                  : 'La versión gratuita funciona sin cuenta. Premium es una '
-                    'compra única de USD 39,90 con hasta tres activaciones. Cada navegador o perfil puede usar una activación.',
+                  ? 'Premium activo. Podés trabajar sin conexión en este perfil.'
+                  : 'Gratis hasta 3 pacientes activos. Con Premium podés gestionar '
+                    'pacientes ilimitados y personalizar tus planes en PDF.',
             ),
-            if (!activationReady) ...[
+            if (canBuy) ...[
               const SizedBox(height: 8),
-              Text(
-                'Activación no configurada en esta compilación.',
-                style: TextStyle(color: Theme.of(context).colorScheme.tertiary),
-              ),
-            ],
+              const Text('Pago único · Hasta 3 activaciones. Cada perfil de navegador '
+                  'puede usar una. Recibirás la clave por correo para activarla acá.'),
+              if (NutriLicenseConfig.isLoopbackQa)
+                const Text('Modo de prueba · Sin cobros reales.'),
+            ] else if (!premium && !activationReady)
+              const Text('Esta demo permite probar la versión gratuita.'),
             if (_error != null) ...[
               const SizedBox(height: 8),
               SelectableText(
@@ -236,24 +237,25 @@ class _LicenseSettingsCardState extends State<LicenseSettingsCard> {
               spacing: 10,
               runSpacing: 10,
               children: [
-                if (!premium)
+                if (canBuy)
                   FilledButton.icon(
+                    onPressed: _busy ? null : _openCheckout,
+                    icon: const Icon(Icons.shopping_cart_outlined),
+                    label: const Text('Comprar Premium — USD 39,90'),
+                  ),
+                if (!premium && activationReady)
+                  OutlinedButton.icon(
                     onPressed: _busy ? null : _activate,
                     icon: const Icon(Icons.key_outlined),
-                    label: const Text('Activar Premium'),
+                    label: const Text('Ya tengo una clave · Activar Premium'),
                   ),
-                if (!premium) OutlinedButton.icon(
-                  onPressed: _busy ? null : _openCheckout,
-                  icon: const Icon(Icons.shopping_cart_outlined),
-                  label: const Text('Comprar Premium — USD 39,90'),
-                ),
-                if (premium)
+                if (premium && activationReady)
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _validate,
                     icon: const Icon(Icons.verified_user_outlined),
                     label: const Text('Validar licencia'),
                   ),
-                if (premium)
+                if (premium && activationReady)
                   TextButton.icon(
                     onPressed: _busy ? null : _deactivate,
                     icon: const Icon(Icons.link_off_outlined),

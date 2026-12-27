@@ -1,3 +1,4 @@
+import '../config/app_build_info.dart';
 import 'license_models.dart';
 
 class NutriLicenseConfig {
@@ -57,16 +58,35 @@ class NutriLicenseConfig {
       licenseServiceUrl == qaServiceUrl &&
       _checkoutUrl == qaCheckoutUrl;
 
-  static String get checkoutUrl =>
-      loopbackQaRequested && !isLoopbackQa ? '' : _checkoutUrl;
+  static String get checkoutUrl {
+    if (!isActivationConfigured) return '';
+    if (isLoopbackQa) return qaCheckoutUrl;
+    if (environment != LicensingEnvironment.live) return '';
+    final expected = 'https://checkout.dodopayments.com/buy/$productId';
+    return _checkoutUrl == expected || _checkoutUrl == '$expected?quantity=1'
+        ? _checkoutUrl
+        : '';
+  }
 
-  static bool get isActivationConfigured =>
-      productId.trim().isNotEmpty &&
-      licensePublicKeyBase64.trim().isNotEmpty &&
-      (loopbackQaRequested
-          ? isLoopbackQa
-          : isSecureEndpoint(licenseServiceUrl) &&
-              (environment == LicensingEnvironment.test || allowLiveEnvironment));
+  static bool get isActivationConfigured {
+    if (productId.trim().isEmpty || licensePublicKeyBase64.trim().isEmpty) {
+      return false;
+    }
+    if (loopbackQaRequested) return isLoopbackQa;
+    if (environment == LicensingEnvironment.test) {
+      return !allowLiveEnvironment &&
+          !const bool.fromEnvironment('NUTRI_PRODUCTION') &&
+          isSecureEndpoint(licenseServiceUrl);
+    }
+    return NutriBuildInfo.isProduction &&
+        allowLiveEnvironment &&
+        !NutriBuildInfo.previewRequested &&
+        productId != qaProductId &&
+        RegExp(r'^pdt_[a-zA-Z0-9_-]+$').hasMatch(productId) &&
+        licensePublicKeyBase64 != '1PhTYPNfXqtV+9/Bn3uCbVXmZ/skLSFDkY/Yat4IQfs=' &&
+        licenseServiceUrl ==
+            'https://us-central1-nutrikuaa-nutri.cloudfunctions.net/nutriLicense';
+  }
 
   static bool isSecureEndpoint(String value) {
     final uri = Uri.tryParse(value.trim());
