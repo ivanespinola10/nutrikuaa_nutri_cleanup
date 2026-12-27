@@ -252,7 +252,7 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Planificación nutricional local-first',
+                        'Planificá y guardá tus consultas en este dispositivo',
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyLarge,
                       ),
@@ -279,23 +279,29 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
                         label: Text(NutriBuildInfo.premiumPreview ? 'Probar Premium' : 'Empezar gratis'),
                       ),
                       const SizedBox(height: 10),
-                      if (!NutriBuildInfo.premiumPreview) ...[
-                      OutlinedButton.icon(
-                        onPressed: _licensingBusy ? null : _openCheckout,
-                        icon: const Icon(Icons.workspace_premium_outlined),
-                        label: const Text('Comprar Premium — USD 39,90'),
-                      ),
-                      const SizedBox(height: 10),
-                      OutlinedButton(
-                        onPressed:
-                            _licensingBusy ? null : _activateExistingLicense,
-                        child: Text(
-                          _licensingBusy
-                              ? 'Activando…'
-                              : 'Ya tengo una licencia',
+                      if (!NutriBuildInfo.premiumPreview &&
+                          NutriLicenseConfig.checkoutUrl.isNotEmpty &&
+                          !_access.isPremium) ...[
+                        OutlinedButton.icon(
+                          onPressed: _licensingBusy ? null : _openCheckout,
+                          icon: const Icon(Icons.workspace_premium_outlined),
+                          label: const Text('Comprar Premium — USD 39,90'),
                         ),
-                      ),
-                      const SizedBox(height: 10),
+                        const SizedBox(height: 10),
+                      ],
+                      if (!NutriBuildInfo.premiumPreview &&
+                          NutriLicenseConfig.isActivationConfigured &&
+                          !_access.isPremium) ...[
+                        OutlinedButton(
+                          onPressed:
+                              _licensingBusy ? null : _activateExistingLicense,
+                          child: Text(
+                            _licensingBusy
+                                ? 'Activando…'
+                                : 'Ya tengo una licencia',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                       ],
                       TextButton.icon(
                         onPressed: () =>
