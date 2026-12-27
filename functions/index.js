@@ -470,6 +470,9 @@ exports.nutriLicense = onRequest(
 
     try {
       // Enforce the environment guard for all operations, including cached activations.
+      if (liveMode(dodoEnvironment.value()) && !allowLive.value()) {
+        throw new HttpError(503, 'LIVE_DISABLED', 'Live licensing is temporarily disabled.');
+      }
       dodoBaseUrl(dodoEnvironment.value(), allowLive.value());
       if (!validTarget(dodoEnvironment.value(), allowLive.value(), productId.value().trim(),
         process.env.FUNCTIONS_EMULATOR === 'true' || Boolean(process.env.FIRESTORE_EMULATOR_HOST))) {
