@@ -2,6 +2,8 @@ class OfficialFoodSearchAliases {
   OfficialFoodSearchAliases._();
 
   static const Map<String, String> _aliases = {
+    'har':'flour','hari':'flour','harin':'flour','harina':'flour','harinas':'flour',
+    'trigo':'wheat','centeno':'rye','garbanzo':'chickpea','garbanzos':'chickpea',
     'mandioca': 'cassava', 'yuca': 'cassava',
     'palta': 'avocado', 'aguacate': 'avocado',
     'cocida': 'cooked', 'cocido': 'cooked', 'crudo': 'raw', 'cruda': 'raw',

@@ -37,10 +37,24 @@ class RegionalCatalog {
       {int offset=0, String? group, Set<String>? favorites}) async {
     final tokens = fold(query).split(RegExp(r'\s+'))
       .where((t)=>t.isNotEmpty && t!='de').toList();
-    return (await rows).where((r) =>
+    final matches=(await rows).where((r) =>
       (group==null || r[3]==group) &&
       (favorites==null || favorites.contains('latam-${r[0]}')) &&
-      tokens.every((t)=>(r[4] as String).contains(t)))
-      .skip(offset).take(limit).map<Food>((r)=>food(r as List<dynamic>)).toList();
+      tokens.every((t)=>(r[4] as String).contains(t))).toList();
+    if(tokens.isNotEmpty){
+      final first=tokens.first;
+      int rank(dynamic r){
+        final name=fold(r[1] as String);
+        if(name==first)return 0;
+        if(name.startsWith(first))return 1;
+        if(name.contains(' $first'))return 2;
+        return 3;
+      }
+      matches.sort((a,b){
+        final order=rank(a).compareTo(rank(b));
+        return order!=0?order:(a[1] as String).length.compareTo((b[1] as String).length);
+      });
+    }
+    return matches.skip(offset).take(limit).map<Food>((r)=>food(r as List<dynamic>)).toList();
   }
 }

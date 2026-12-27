@@ -7,14 +7,12 @@ import '../localization/nutri_i18n.dart';
 import '../application/food_catalog_mode.dart';
 import '../application/patient_document_text.dart';
 import '../application/food_placement_service.dart';
-import '../application/nutrikuaa_curated_foods.dart';
 import '../application/nutrition_calculator.dart';
 import '../application/recipe_service.dart';
-import '../application/unified_food_search_service.dart';
 import '../domain/food.dart';
 import '../domain/nutrition/nutrient.dart';
 import '../domain/recipe.dart';
-import 'food_source_selector.dart';
+import 'nutri_catalog_workspace_page.dart';
 
 class RecipeEditorPage extends StatefulWidget {
   final bool embedded;
@@ -41,7 +39,6 @@ class _DraftIngredient {
 
 class _RecipeEditorPageState extends State<RecipeEditorPage> {
   final RecipeService _recipes = RecipeService();
-  final UnifiedFoodSearchService _search = UnifiedFoodSearchService();
   final FoodPlacementService _placement = FoodPlacementService();
 
   final _name = TextEditingController();
@@ -49,15 +46,9 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
   final _servings = TextEditingController(text: '1');
   final _yieldGrams = TextEditingController();
   final _notes = TextEditingController();
-  final _foodQuery = TextEditingController();
   final _recipeQuery = TextEditingController();
-  final _ingredientGrams = TextEditingController(text: '100');
 
   List<Recipe> _recipeList = const [];
-  FoodSearchResults _foodResults = const FoodSearchResults(
-    professional: [],
-    official: [],
-  );
   final List<_DraftIngredient> _ingredients = [];
 
   int? _editingRecipeId;
@@ -77,38 +68,10 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
     }).toList();
   }
   String? _error;
-  late FoodCatalogMode _localFoodCatalogMode;
-
-  FoodCatalogMode get _effectiveFoodCatalogMode =>
-      widget.onFoodCatalogModeChanged == null
-      ? _localFoodCatalogMode
-      : widget.foodCatalogMode;
-
   @override
   void initState() {
     super.initState();
-    _localFoodCatalogMode = widget.foodCatalogMode;
     _refreshRecipes();
-  }
-
-  @override
-  void didUpdateWidget(covariant RecipeEditorPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.foodCatalogMode != widget.foodCatalogMode &&
-        (_foodQuery.text.trim().isNotEmpty || !_foodResults.isEmpty)) {
-      _searchFoods();
-    }
-  }
-
-  void _changeFoodCatalogMode(FoodCatalogMode mode) {
-    if (widget.onFoodCatalogModeChanged != null) {
-      widget.onFoodCatalogModeChanged!(mode);
-      return;
-    }
-    setState(() => _localFoodCatalogMode = mode);
-    if (_foodQuery.text.trim().isNotEmpty || !_foodResults.isEmpty) {
-      _searchFoods();
-    }
   }
 
   @override
@@ -119,9 +82,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
       _servings,
       _yieldGrams,
       _notes,
-      _foodQuery,
       _recipeQuery,
-      _ingredientGrams,
     ]) {
       controller.dispose();
     }
@@ -162,9 +123,6 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
       _servings.text = '1';
       _yieldGrams.clear();
       _notes.clear();
-      _foodQuery.clear();
-      _ingredientGrams.text = '100';
-      _foodResults = const FoodSearchResults(professional: [], official: []);
       _ingredients.clear();
       _error = null;
     });
@@ -209,42 +167,36 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
     }
   }
 
-  Future<void> _searchFoods() async {
-    final results = await _search.search(
-      _foodQuery.text.trim(),
-      professionalLimit: 20,
-      officialLimit: 20,
-      catalogMode: _effectiveFoodCatalogMode,
+  Future<void> _pickIngredients() async {
+    if (_readOnly) return;
+    await showDialog<void>(
+      context:context,
+      builder:(ctx)=>Dialog(
+        insetPadding:const EdgeInsets.symmetric(horizontal:12,vertical:16),
+        clipBehavior:Clip.antiAlias,
+        child:ConstrainedBox(
+          constraints:const BoxConstraints(maxWidth:1120,maxHeight:840),
+          child:NutriCatalogWorkspacePage(
+            embedded:true,
+            onPick:_addIngredient,
+            recipeSummary:()=> '${_ingredients.length} ingredientes · ${_ingredientWeight.toStringAsFixed(1)} g',
+          ),
+        ),
+      ),
     );
-    if (!mounted) return;
-    setState(() => _foodResults = results);
   }
 
-  Future<void> _addIngredient(Food selectedFood) async {
-    if (_readOnly) return;
-    final grams = _number(_ingredientGrams);
-    if (grams <= 0) {
-      _message(NutriI18n.t('La cantidad debe ser mayor que cero.'));
-      return;
-    }
-
-    await _execute(() async {
-      final resolved = await _placement.resolveForProfessionalUse(selectedFood);
-      final existingIndex = _ingredients.indexWhere(
-        (item) => item.food.id == resolved.id,
-      );
-
-      if (!mounted) return;
-      setState(() {
-        if (existingIndex >= 0) {
-          _ingredients[existingIndex].grams += grams;
-        } else {
-          _ingredients.add(_DraftIngredient(food: resolved, grams: grams));
-        }
-      });
-
-      await _searchFoods();
-      _message(NutriI18n.t('Ingrediente agregado.'));
+  Future<void> _addIngredient(Food selectedFood,double grams) async {
+    if(!mounted || _readOnly || !grams.isFinite || grams<=0) throw StateError('Cantidad inválida');
+    final resolved=await _placement.resolveForProfessionalUse(selectedFood);
+    if(!mounted || _readOnly) throw StateError('Receta bloqueada');
+    final existing=_ingredients.indexWhere((item)=>item.food.id==resolved.id);
+    setState((){
+      if(existing>=0){
+        _ingredients[existing].grams+=grams;
+      } else {
+        _ingredients.add(_DraftIngredient(food:resolved,grams:grams));
+      }
     });
   }
 
@@ -257,7 +209,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
     final value = await showDialog<double>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(ingredient.food.name),
+        title: Text(PatientDocumentText.foodDisplayName(ingredient.food,NutriI18n.languageCode)),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -393,10 +345,21 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
     final id = _editingRecipeId;
     if (id == null) return;
 
+    var name='${_name.text.trim()} ${_copySuffix()}';
+    final copyName=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Duplicar receta'),
+      content:TextFormField(initialValue:name,autofocus:true,onChanged:(v)=>name=v,
+        decoration:const InputDecoration(labelText:'Nombre de la copia',helperText:'Se copiará la última versión guardada.')),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancelar')),
+        FilledButton(onPressed:(){if(name.trim().isNotEmpty) Navigator.pop(ctx,name.trim());},child:const Text('Duplicar')),
+      ],
+    ));
+    if(!mounted || copyName==null)return;
     await _execute(() async {
       final newId = await _recipes.duplicate(
         id,
-        newName: '${_name.text.trim()} ${_copySuffix()}',
+        newName: copyName,
       );
       await _refreshRecipes(selectId: newId);
       _message(NutriI18n.t('Receta duplicada.'));
@@ -472,7 +435,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
               if (constraints.maxWidth >= 980) {
                 return Row(
                   children: [
-                    SizedBox(width: 300, child: _recipeSidebar()),
+                    SizedBox(width: 244, child: _recipeSidebar()),
                     const VerticalDivider(width: 1),
                     Expanded(child: _editor()),
                   ],
@@ -563,7 +526,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 48),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 980),
+          constraints: const BoxConstraints(maxWidth: 1250),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -571,15 +534,21 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
                 _mobileRecipeSelector(),
                 const SizedBox(height: 14),
               ],
-              _headerCard(),
-              const SizedBox(height: 14),
-              if (!_recipeReferenced) ...[
-                _ingredientSearchCard(),
-                const SizedBox(height: 14),
-              ],
-              _ingredientListCard(),
-              const SizedBox(height: 14),
-              _nutritionCard(),
+              LayoutBuilder(builder:(context,box){
+                final formula=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                  if(!_recipeReferenced) _ingredientSearchCard(),
+                  const SizedBox(height:8),
+                  _ingredientListCard(),
+                  const SizedBox(height:8),
+                  _nutritionCard(),
+                ]);
+                if(box.maxWidth<860) return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
+                  children:[_headerCard(),const SizedBox(height:12),formula]);
+                return Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Expanded(flex:4,child:_headerCard()),const SizedBox(width:12),
+                  Expanded(flex:6,child:formula),
+                ]);
+              }),
               if (_error != null) ...[
                 const SizedBox(height: 12),
                 SelectableText(
@@ -681,13 +650,6 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
               ),
             ),
             const SizedBox(height: 10),
-            if (!_recipeReferenced)
-              FoodSourceSelector(
-                mode: _effectiveFoodCatalogMode,
-                onChanged: _changeFoodCatalogMode,
-                compact: true,
-              ),
-            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -768,88 +730,12 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
     );
   }
 
-  Widget _ingredientSearchCard() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              NutriI18n.t('Agregar ingredientes'),
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    enabled: !_readOnly,
-                    controller: _foodQuery,
-                    onSubmitted: (_) => _searchFoods(),
-                    decoration: InputDecoration(
-                      labelText: NutriI18n.t('Buscar alimento'),
-                      hintText: NutriI18n.t('Ej.: huevo, leche, avena'),
-                      prefixIcon: Icon(Icons.search),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 125,
-                  child: TextField(
-                    enabled: !_readOnly,
-                    controller: _ingredientGrams,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: NutriI18n.t('Gramos'),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: _readOnly ? null : _searchFoods,
-                  child: Text(NutriI18n.t('Buscar')),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (_foodResults.isEmpty)
-              Text(
-                NutriI18n.t('Busca en tu biblioteca y en el catálogo USDA.'),
-              )
-            else
-              ..._foodResults.combined.take(8).map(_foodResultTile),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _foodResultTile(Food food) {
-    return ListTile(
-      dense: true,
-      leading: Icon(
-        food.sourceType == FoodSourceType.officialDatabase
-            ? Icons.verified_outlined
-            : Icons.inventory_2_outlined,
-      ),
-      title: Text(
-        PatientDocumentText.foodDisplayName(food, Localizations.localeOf(context).languageCode),
-      ),
-      subtitle: Text(
-        food.sourceType == FoodSourceType.officialDatabase
-            ? food.sourceFoodId?.startsWith('latam-') == true ? food.sourceName! : '${NutrikuaaCuratedFoods.contains(food) ? 'Selección Nutrikuaa' : 'USDA'} · FDC ${food.sourceFoodId}'
-            : NutriI18n.t('Biblioteca profesional'),
-      ),
-      trailing: FilledButton.tonal(
-        onPressed: _readOnly ? null : () => _addIngredient(food),
-        child: Text(NutriI18n.t('Agregar')),
-      ),
-    );
-  }
+  Widget _ingredientSearchCard() => FilledButton.tonalIcon(
+    onPressed:_readOnly?null:_pickIngredients,
+    icon:const Icon(Icons.add_circle_outline),
+    label:const Padding(padding:EdgeInsets.symmetric(vertical:12),
+      child:Text('Agregar ingredientes desde Biblioteca')),
+  );
 
   Widget _ingredientListCard() {
     return Card(
@@ -863,6 +749,8 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
+            if (_ingredients.isNotEmpty)
+              Text('Peso de ingredientes · ${_ingredientWeight.toStringAsFixed(1)} g'),
             if (_ingredients.isEmpty)
               Text(NutriI18n.t('Todavía no agregaste ingredientes.'))
             else
@@ -870,16 +758,12 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
                 final food = ingredient.food;
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.lunch_dining_outlined),
-                  title: Text(
-                    food.brand == null
-                        ? food.name
-                        : '${food.name} · ${food.brand}',
-                  ),
-                  subtitle: Text(
-                    '${ingredient.grams.toStringAsFixed(0)} g'
-                    '${food.sourceFoodId == null ? '' : ' · ${food.sourceName ?? 'Catálogo'} ${food.sourceFoodId}'}',
-                  ),
+                  title: Text(PatientDocumentText.foodDisplayName(food,NutriI18n.languageCode)),
+                  subtitle: Text([
+                    '${ingredient.grams} g',
+                    if(_ingredientWeight>0) '${(ingredient.grams*100/_ingredientWeight).toStringAsFixed(1)} % del peso',
+                    if(food.sourceName!=null) food.sourceName!,
+                  ].join(' · ')),
                   trailing: Wrap(
                     spacing: 2,
                     children: [

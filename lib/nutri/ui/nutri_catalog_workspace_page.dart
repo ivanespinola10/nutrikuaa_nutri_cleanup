@@ -57,6 +57,8 @@ const _allergenLabels = <String, String>{
 
 
 class NutriCatalogWorkspacePage extends StatefulWidget {
+  final Future<void> Function(Food,double)? onPick;
+  final String Function()? recipeSummary;
   final bool embedded;
   final bool premium;
   final FoodCatalogMode foodCatalogMode;
@@ -65,6 +67,7 @@ class NutriCatalogWorkspacePage extends StatefulWidget {
   const NutriCatalogWorkspacePage({
     super.key,
     this.embedded = false,
+    this.onPick, this.recipeSummary,
     this.premium = false,
     this.foodCatalogMode = FoodCatalogMode.both,
     this.onFoodCatalogModeChanged,
@@ -95,6 +98,10 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
   }
 
   final _official = OfficialFoodCatalog();
+  final _grams=TextEditingController(text:'100');
+  String? _notice;
+  bool _picking=false;
+  bool _pending=false;
   final _query = TextEditingController();
   final _name = TextEditingController();
   final _brand = TextEditingController();
@@ -198,7 +205,7 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
   void dispose() {
     _timer?.cancel();
     for (final controller in [
-      _query,
+      _grams, _query,
       _name,
       _brand,
       _source,
@@ -244,6 +251,7 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
   Future<void> _runSearch({int page=0}) async {
     if(!_privateReady || !mounted) return;
     _timer?.cancel();
+    setState(()=>_pending=true);
     final ticket=++_ticket;
     final q=_query.text.trim();
     final offset=page*_size;
@@ -266,6 +274,7 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
           curated:local.take(_size).toList(), official:usda.take(_size).toList());
       });
     } catch(e){if(mounted && ticket==_ticket) setState(()=>_error='Búsqueda: $e');}
+    finally{if(mounted && ticket==_ticket)setState(()=>_pending=false);}
   }
 
   void _select(String filter) {
@@ -469,7 +478,7 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
                 PatientDocumentText.foodDisplayName(food,'es'),
                 style: Theme.of(sheetContext).textTheme.headlineSmall,
               ),
-              if(food.isOfficial) ...[
+              if(food.isOfficial && widget.onPick==null) ...[
                 Text(food.name),
                 FilledButton.tonalIcon(onPressed:_busy?null:(){
                   Navigator.pop(sheetContext);
@@ -539,8 +548,46 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
     NutrientUnit.internationalUnit => 'UI',
   };
 
+  Future<void> _pick(Food food) async {
+    if(_picking || _pending || widget.onPick==null)return;
+    final grams=_parse(_grams.text);
+    if(grams==null || !grams.isFinite || grams<=0 || grams>1000000){
+      setState(()=>_notice='Indicá un peso válido en gramos.');
+      return;
+    }
+    setState(()=>_picking=true);
+    try{
+      await widget.onPick!(food,grams);
+      if(mounted)setState(()=>_notice='Agregado · ${PatientDocumentText.foodDisplayName(food,"es")} · $grams g');
+    }catch(_){
+      if(mounted)setState(()=>_notice='No se pudo agregar el alimento. Revisá la receta.');
+    }finally{if(mounted)setState(()=>_picking=false);}
+  }
+
+  Widget _picker() => PopScope(
+    canPop:!_picking,
+    child:Column(children:[
+      Padding(padding:const EdgeInsets.fromLTRB(16,10,12,4),child:Row(children:[
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text('Ingredientes',style:Theme.of(context).textTheme.titleLarge),
+          Text(widget.recipeSummary?.call()??''),
+        ])),
+        SizedBox(width:98,child:TextField(controller:_grams,keyboardType:const TextInputType.numberWithOptions(decimal:true),
+          decoration:const InputDecoration(labelText:'Gramos',isDense:true))),
+        const SizedBox(width:8),
+        FilledButton(onPressed:_picking?null:()=>Navigator.pop(context),child:const Text('Listo')),
+      ])),
+      if(_notice!=null) Padding(padding:const EdgeInsets.symmetric(horizontal:14),
+        child:Text(_notice!,maxLines:1,overflow:TextOverflow.ellipsis)),
+      if(_error!=null) Text(_error!,maxLines:2),
+      Expanded(child:_loading?const Center(child:CircularProgressIndicator()):
+        SingleChildScrollView(child:_searchCard())),
+    ]),
+  );
+
   @override
   Widget build(BuildContext context) {
+    if(widget.onPick!=null)return _picker();
     final body = _loading
         ? const Center(child: CircularProgressIndicator())
         : ListView(
@@ -782,8 +829,8 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
     if(_sort==2) foods.sort((a,b)=>(b.nutrient(NutrientCodes.protein)?.valuePer100g ?? -1).compareTo(a.nutrient(NutrientCodes.protein)?.valuePer100g ?? -1));
     return Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(
       crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        TextField(controller:_query,onSubmitted:(_)=>_runSearch(),onChanged:(_){
-          _timer?.cancel(); _ticket++;
+        TextField(controller:_query,autofocus:widget.onPick!=null,onSubmitted:(_)=>_runSearch(),onChanged:(_){
+          _timer?.cancel(); _ticket++; setState(()=>_pending=true);
           _timer=Timer(const Duration(milliseconds:300),()=>_runSearch());
         },decoration:InputDecoration(labelText:'Buscar alimentos',hintText:'Mandioca, avena, pechuga de pollo…',
           prefixIcon:const Icon(Icons.search),suffixIcon:IconButton(tooltip:'Limpiar',icon:const Icon(Icons.clear),onPressed:(){_query.clear();_runSearch();}))),
@@ -805,7 +852,8 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
           ],onChanged:(v)=>setState(()=>_sort=v??0)),
           _pages(),
         ]),
-        if(foods.isEmpty) Padding(padding:const EdgeInsets.all(16),child:Text(_filter=='Favoritos'?'Marcá la estrella de un alimento del catálogo o cambiá la búsqueda.':'Sin resultados. Probá otra fuente o palabra.')),
+        if(_pending) const LinearProgressIndicator(),
+        if(!_pending && foods.isEmpty) Padding(padding:const EdgeInsets.all(16),child:Text(_filter=='Favoritos'?'Marcá la estrella de un alimento del catálogo o cambiá la búsqueda.':'Sin resultados. Probá otra fuente o palabra.')),
         for(final food in foods) _foodTile(food),
         if(foods.length>5) _pages(),
       ])));
@@ -817,7 +865,7 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
     final numbers=[for(final c in _codes) food.nutrient(c)?.valuePer100g.toStringAsFixed(c==_codes.first?0:1) ?? '—'];
     const labels=['kcal','Prot. g','Carb. g','Grasa g'];
     return LayoutBuilder(builder:(context,box){
-      final wide=box.maxWidth>=740;
+      final wide=box.maxWidth>=850;
       return Column(children:[ListTile(contentPadding:EdgeInsets.zero,onTap:()=>_showDetails(food),
         title:Text(PatientDocumentText.foodDisplayName(food,'es')),
         subtitle:Text([
@@ -829,8 +877,10 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
         trailing:Row(mainAxisSize:MainAxisSize.min,children:[
           if(wide) for(int i=0;i<4;i++) SizedBox(width:75,child:Text('${numbers[i]}\n${labels[i]}',textAlign:TextAlign.end)),
           if(food.isOfficial && id!=null) IconButton(tooltip:'Favorito',onPressed:()=>_toggle(food),icon:Icon(_stars.contains(id)?Icons.star:Icons.star_border)),
-          if(food.isUserEditable) IconButton(tooltip:'Editar alimento',onPressed:_busy?null:()=>_openEditor(food),icon:const Icon(Icons.edit_outlined)),
-          IconButton(tooltip:'Ver ficha',onPressed:()=>_showDetails(food),icon:const Icon(Icons.info_outline)),
+          if(widget.onPick==null && food.isUserEditable) IconButton(tooltip:'Editar alimento',onPressed:_busy?null:()=>_openEditor(food),icon:const Icon(Icons.edit_outlined)),
+          if(widget.onPick!=null)
+            IconButton.filled(tooltip:'Agregar a la receta',onPressed:_pending || _picking?null:()=>_pick(food),icon:const Icon(Icons.add)),
+          if(widget.onPick==null || box.maxWidth>=530) IconButton(tooltip:'Ver ficha',onPressed:()=>_showDetails(food),icon:const Icon(Icons.info_outline)),
         ])),const Divider(height:1)]);
     });
   }
