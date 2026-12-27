@@ -1,7 +1,7 @@
 class CommercialPolicy {
   CommercialPolicy._();
 
-  static const version = 'commercial-2026-12-rc3';
+  static const version = 'commercial-2026-12-rc4';
   static const title = 'Privacidad y condiciones de uso';
 
   static const privacy = '''Nutrikuaa Nutri — privacidad local
@@ -16,7 +16,7 @@ El usuario puede archivar un paciente o eliminar definitivamente su expediente l
 
 Para comprar o activar Premium se requiere conexión. Dodo Payments procesa la compra y los datos necesarios para emitir y gestionar la licencia. El servicio de licencias de Nutrikuaa recibe la clave y un identificador aleatorio de instalación; conserva identificadores comerciales, un hash con clave secreta y el permiso firmado. No se envían expedientes ni planes al servicio de licencias. Para consultas de privacidad o soporte: soporte@nutrikuaa.com. No envíes datos clínicos por correo.
 
-La base oficial USDA se distribuye como catálogo local de referencia. Las bases importadas por el profesional permanecen en su biblioteca local y el profesional declara tener derecho a utilizarlas.
+La base USDA y el catálogo regional se distribuyen como referencias. Verificá la fuente y las unidades antes de usar un alimento. Un dato ausente no equivale a cero. Las bases importadas por el profesional permanecen en su biblioteca local y el profesional declara tener derecho a utilizarlas.
 
 Esta política describe el funcionamiento técnico del producto y no sustituye las obligaciones legales, profesionales o de conservación documental aplicables en cada país.''';
 
@@ -28,5 +28,19 @@ Nutri IA funciona como asistente local y genera borradores a partir de los alime
 
 El profesional es responsable de verificar composición, alérgenos, porciones, marcas, etiquetado y fuentes de los alimentos utilizados, especialmente cuando provienen de bases importadas por el propio usuario.
 
-Premium tiene un precio de USD 39,90, pago único, sin vencimiento y hasta tres activaciones. Cada perfil de navegador puede representar una instalación diferente. Requiere conexión para activar, validar o liberar una instalación. Después de activar, el permiso firmado se verifica localmente sin iniciar sesión. La revocación o el reembolso no se detectan mientras el dispositivo permanezca desconectado. Desactivar la licencia no elimina los expedientes. La versión gratuita admite hasta tres pacientes activos y documentos con marca gratuita. Las condiciones de reembolso y actualizaciones deben publicarse antes de habilitar compras reales.''';
+Licencia y precio
+
+La versión gratuita admite hasta tres pacientes activos y documentos con marca gratuita. Nutrikuaa Nutri Premium 1.0 permite pacientes activos ilimitados y personalizar los PDF. El precio base es USD 39,90 en un pago único, sin renovación automática. Revisá el importe final, los impuestos y la moneda en Dodo Payments antes de pagar. La demo de prueba no admite compras.
+
+Entrega y activación
+
+Dodo Payments envía la clave al correo de compra. En la aplicación oficial, abrí Configuración, elegí Activar Premium e ingresá la clave. La licencia de Nutri 1.0 no vence y admite hasta tres activaciones. Cada perfil de navegador puede utilizar una. Para cambiar de dispositivo, guardá un respaldo cifrado y desactivá la instalación anterior desde Configuración antes de borrar sus datos. Si ya no tenés acceso, contactá a soporte.
+
+Se requiere conexión para comprar, activar, validar o liberar una instalación. Después de activar, el permiso firmado se comprueba localmente. Sin conexión no se detectan revocaciones ni reembolsos. Desactivar una instalación no elimina tus expedientes. La licencia no sincroniza ni recupera los datos locales.
+
+Reembolsos y actualizaciones
+
+Para solicitar una revisión escribí a soporte@nutrikuaa.com con el correo de compra y el número de pedido. No envíes claves, contraseñas, respaldos ni datos de pacientes. La solicitud se revisa según las condiciones de la compra en Dodo Payments y los derechos aplicables. Desinstalar la aplicación o desactivar una instalación no solicita un reembolso.
+
+La licencia corresponde a Nutrikuaa Nutri 1.0. Antes de actualizar, guardá una copia cifrada externa. Si una futura versión tuviera un costo adicional, se informará antes de la compra.''';
 }
