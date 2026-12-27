@@ -1,10 +1,11 @@
 'use strict';
-// Local-only candidate. All build output stays outside the original checkout.
+// Local by default. --share-rc explicitly deploys a seven-day Firebase preview. All build output stays outside the original checkout.
 const fs=require('node:fs'), path=require('node:path'), os=require('node:os');
 const {spawnSync}=require('node:child_process');
 const {createHash}=require('node:crypto');
 const root=path.resolve(__dirname,'..'), home=os.homedir();
-const base=path.resolve(process.argv[2]||'D:/Proyectos/NutriRC');
+const share=process.argv[2]==='--share-rc';
+const base=path.resolve(process.argv[share?3:2]||'D:/Proyectos/NutriRC');
 const sdk=path.join(base,'flutter-3.50.3'), revision='493b58a7f990b9f69491a0116208c713946ece77';
 const env={...process.env};
 function check(ok,msg){if(!ok)throw Error(msg)}
@@ -21,6 +22,29 @@ const defines=path.join(home,'Nutri-Dodo-LIVE','dart-defines-pending.json');
 function validate(data,regional){
  check(hash(path.join(data,'nutrikuaa_foods.db'))==='a070cead5371f765a0d8718c84b3956b7d543517c0f633f8b620fb9686eeb0bf','Revisar USDA');
  check(hash(regional)==='d5d20f20ca00cdb438c7a3164a1dabf8da33754605d5c27ff12ea30b49304f4f'&&json(regional).length===4399,'Revisar catalogo regional');
+}
+function publishPreview(work){
+ const folder=path.join(work,'build/web');
+ const read=file=>fs.readFileSync(path.join(folder,file),'utf8');
+ const worker=read('nutri_offline_worker.js');
+ for(const file of ['assets/assets/data/regional.json','assets/assets/data/nutrikuaa_foods.db','main.dart.js']){
+   check(worker.includes(hash(path.join(folder,file))),'Revisar cache offline: '+file);
+ }
+ const config=json(path.join(work,'firebase.json')).hosting;
+ check(config.public==='build/web'&&config.target==='nutri','Destino incorrecto');
+ check(config.headers.some(rule=>rule.headers.some(h=>h.key==='Content-Security-Policy')),'Falta CSP');
+ delete config.target;
+ config.site='nutrikuaa-nutri';
+ config.ignore.push('**/*.map','**/*.pem','**/*.nutrikuaa','**/*.env*','**/*.log');
+ config.headers.push({source:'**',headers:[{key:'X-Robots-Tag',value:'noindex, nofollow'}]});
+ const stage=fs.mkdtempSync(path.join(path.dirname(work),'canal-'));
+ fs.mkdirSync(path.join(stage,'build'));
+ fs.cpSync(folder,path.join(stage,'build/web'),{recursive:true});
+ fs.writeFileSync(path.join(stage,'firebase.json'),JSON.stringify({hosting:config}));
+ console.log('Vista previa publica por 7 dias, catalogo incluido. Solo pacientes ficticios.');
+ const args=['-y','firebase-tools@latest','hosting:channel:deploy','nutri-rc','--expires','7d','--project','nutrikuaa-nutri','--no-authorized-domains'];
+ if(process.platform==='win32')run(stage,'cmd.exe',['/d','/c','npx.cmd',...args]);
+ else run(stage,'npx',args);
 }
 function main(){
  check(!/[\s&|<>^%!"]/.test(base)&&!base.toLowerCase().startsWith(root.toLowerCase()),'Usar una ruta separada sin espacios');
@@ -76,6 +100,7 @@ function main(){
  const out=path.join(work,'build/web/assets/assets/data');
  validate(out,path.join(out,'regional.json'));
  console.log('USDA y 4399 registros regionales verificados en la compilacion. Solo datos ficticios. Ctrl+C para salir.');
+ if(share) return publishPreview(work);
  python('tools/serve_web_qa.py','--preview');
 }
 try{main()}catch(e){console.error(e.message);process.exitCode=1}
