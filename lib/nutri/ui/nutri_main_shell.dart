@@ -353,7 +353,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                         onEditPlan: _editDocumentPlan,
                         access: widget.access,
                       ),
-                      LibraryWorkspacePage(
+                      LibraryWorkspacePage(premium: widget.access.isPremium,
                         key: ValueKey('library-$_dataEpoch'),
                         foodCatalogMode: _foodCatalogMode,
                         onFoodCatalogModeChanged: _changeFoodCatalogMode,
@@ -407,7 +407,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                 onEditPlan: _editDocumentPlan,
                 access: widget.access,
               ),
-              LibraryWorkspacePage(
+              LibraryWorkspacePage(premium: widget.access.isPremium,
                 key: ValueKey('library-$_dataEpoch'),
                 foodCatalogMode: _foodCatalogMode,
                 onFoodCatalogModeChanged: _changeFoodCatalogMode,

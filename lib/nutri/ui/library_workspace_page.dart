@@ -8,11 +8,13 @@ import 'recipe_editor_page.dart';
 
 class LibraryWorkspacePage extends StatelessWidget {
   const LibraryWorkspacePage({
+    this.premium = false,
     required this.foodCatalogMode,
     required this.onFoodCatalogModeChanged,
     super.key,
   });
 
+  final bool premium;
   final FoodCatalogMode foodCatalogMode;
   final ValueChanged<FoodCatalogMode> onFoodCatalogModeChanged;
 
@@ -41,7 +43,7 @@ class LibraryWorkspacePage extends StatelessWidget {
         ),
         body: TabBarView(
           children: [
-            NutriCatalogWorkspacePage(
+            NutriCatalogWorkspacePage(premium:premium,
               embedded: true,
               foodCatalogMode: foodCatalogMode,
               onFoodCatalogModeChanged: onFoodCatalogModeChanged,

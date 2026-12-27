@@ -527,10 +527,34 @@ class NutriDatabase {
     // Future migrations must be additive and preserve professional data.
   }
 
-  Future<int> createFood(Food food) async {
+  static const manualFilter = "source_type IN ('professionalCustom','brandLabel') AND is_archived=0";
+  static const editableFilter = "source_type IN ('professionalCustom','brandLabel','imported') AND is_archived=0";
+  Future<int> countManual() async => Sqflite.firstIntValue(
+    await (await database).rawQuery('SELECT COUNT(*) FROM foods WHERE $manualFilter')) ?? 0;
+
+  Future<List<Food>> editablePage(String query, int offset, int size) async {
+    final db=await database;
+    final rows=await db.query('foods', columns:['id'],
+      where: '$editableFilter AND (name LIKE ? OR brand LIKE ?)',
+      whereArgs:['%$query%', '%$query%'],orderBy:'name COLLATE NOCASE, id',limit:size,offset:offset);
+    final result=<Food>[];
+    for(final row in rows){
+      final food=await getFood(row['id'] as int);
+      if(food!=null && !food.isArchived && food.isUserEditable) result.add(food);
+    }
+    return result;
+  }
+
+  Future<int> createFood(Food food) => insertLibraryFood(food);
+
+  Future<int> insertLibraryFood(Food food,{int? manualLimit}) async {
     final db = await database;
 
     return db.transaction((txn) async {
+      if(manualLimit!=null && (Sqflite.firstIntValue(await txn.rawQuery(
+        'SELECT COUNT(*) FROM foods WHERE $manualFilter'))??0)>=manualLimit) {
+        throw StateError('Se alcanzó el límite de alimentos personalizados.');
+      }
       final foodId = await txn.insert('foods', _foodToMap(food));
 
       for (final nutrient in food.nutrients) {

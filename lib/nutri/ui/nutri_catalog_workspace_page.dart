@@ -13,6 +13,9 @@ import '../domain/food.dart';
 import '../domain/nutrition/nutrient.dart';
 
 import 'food_import_button.dart';
+import '../application/food_exchange.dart';
+import '../application/save_food_csv_native.dart'
+    if (dart.library.html) '../application/save_food_csv_web.dart';
 import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../application/official_food_search_aliases.dart';
@@ -55,12 +58,14 @@ const _allergenLabels = <String, String>{
 
 class NutriCatalogWorkspacePage extends StatefulWidget {
   final bool embedded;
+  final bool premium;
   final FoodCatalogMode foodCatalogMode;
   final ValueChanged<FoodCatalogMode>? onFoodCatalogModeChanged;
 
   const NutriCatalogWorkspacePage({
     super.key,
     this.embedded = false,
+    this.premium = false,
     this.foodCatalogMode = FoodCatalogMode.both,
     this.onFoodCatalogModeChanged,
   });
@@ -107,6 +112,64 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
     official: [],
   );
   Food? _editing;
+  Food? _original;
+  bool _portionMode=false;
+  static const _freeLimit=10;
+
+  void _switchBasis(bool portionMode) {
+    if(_portionMode==portionMode)return;
+    final grams=_parse(_serving.text);
+    final filled=_values.values.where((c)=>c.text.trim().isNotEmpty).toList();
+    if(filled.isNotEmpty){
+      if(grams==null || !grams.isFinite || grams<=0 || grams>10000){
+        _message('Indicá primero el peso de la porción en gramos.');
+        return;
+      }
+      final converted=<TextEditingController,String>{};
+      for(final c in filled){
+        final value=_parse(c.text);
+        if(value==null || !value.isFinite || value<0){
+          _message('Revisá los valores antes de cambiar de unidad.');
+          return;
+        }
+        final next=portionMode ? value*grams/100 : value*100/grams;
+        if(!next.isFinite){_message('Revisá el peso de la porción.');return;}
+        converted[c]=double.parse(next.toStringAsPrecision(12)).toString();
+      }
+      converted.forEach((c,text)=>c.text=text);
+    }
+    setState(()=>_portionMode=portionMode);
+  }
+
+  Future<void> _export() async {
+    if(!widget.premium || _busy || !_privateReady)return;
+    final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Exportar alimentos'),
+      content:const Text('El CSV incluye valores por 100 g, marcas, fuentes, porciones y alérgenos de tus alimentos propios e importados. Se guarda sin cifrar. Se excluyen notas, pacientes y catálogos oficiales.'),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancelar')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Exportar CSV')),
+      ],
+    ));
+    if(!mounted || accepted!=true || !widget.premium)return;
+    setState(()=>_busy=true);
+    try{
+      final foods=<Food>[];
+      while(true){
+        final page=await NutriDatabase.instance.editablePage('',foods.length,100);
+        foods.addAll(page);
+        if(page.length<100)break;
+      }
+      if(!mounted || !widget.premium)return;
+      if(foods.isEmpty){_message('Todavía no hay alimentos propios o importados.');return;}
+      if(await saveFoodCsv(FoodExchange.encode(foods)) && mounted){
+        _message('CSV preparado con ${foods.length} alimentos.');
+      }
+    }catch(_){
+      if(mounted)_message('No se pudo exportar la biblioteca.');
+    }finally{if(mounted)setState(()=>_busy=false);}
+  }
+
   OfficialFoodCatalogManifest? _manifest;
   String? _error;
   bool _loading = true;
@@ -155,7 +218,7 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
         const Duration(seconds: 12),
       );
       _privateReady = true;
-      _ownCount = await _foods.count();
+      _ownCount = await NutriDatabase.instance.countManual();
     } catch (error) {
       _error = 'Base profesional: $error';
     }
@@ -188,7 +251,7 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
     final en=OfficialFoodSearchAliases.forOfficialCatalog(q);
     try {
       final own=all || _filter=='Mis alimentos'
-        ? await NutriDatabase.instance.searchFoods(q,limit:offset+_size+1) : <Food>[];
+        ? await NutriDatabase.instance.editablePage(q,offset,_size+1) : <Food>[];
       final local=all || _filter=='LATAM' || stars
         ? await RegionalCatalog.shared.search(q,_size+1,offset:offset,group:_group,favorites:stars?_stars:null)
         : <Food>[];
@@ -198,8 +261,8 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
       if(!mounted || ticket!=_ticket) return;
       setState((){
         _page=page;
-        _more=own.length>offset+_size || local.length>_size || usda.length>_size;
-        _results=FoodSearchResults(professional:own.skip(offset).take(_size).toList(),
+        _more=own.length>_size || local.length>_size || usda.length>_size;
+        _results=FoodSearchResults(professional:own.take(_size).toList(),
           curated:local.take(_size).toList(), official:usda.take(_size).toList());
       });
     } catch(e){if(mounted && ticket==_ticket) setState(()=>_error='Búsqueda: $e');}
@@ -217,10 +280,16 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
   ]);
 
   void _openEditor([Food? food]) {
-    _editing = food;
-    _name.text = food?.name ?? '';
+    if((food==null || food.isOfficial) && !widget.premium && _ownCount>=_freeLimit){
+      _message('Gratis incluye 10 alimentos propios. Podés editar los existentes o activar Premium.');
+      return;
+    }
+    _portionMode=false;
+    _original=food?.isOfficial==true ? food : null;
+    _editing=_original==null ? food : null;
+    _name.text = _original!=null ? '${PatientDocumentText.foodDisplayName(_original!,"es")} (copia)' : food?.name ?? '';
     _brand.text = food?.brand ?? '';
-    _source.text = food?.sourceName ?? '';
+    _source.text = _original!=null ? 'Copia de ${food?.sourceName} · ${food?.sourceFoodId} · ${food?.sourceRelease ?? ""}' : food?.sourceName ?? '';
     _serving.text = food?.servingQuantity?.toString() ?? '';
     _measure.text = food?.householdMeasure ?? '';
     _notes.text = food?.notes ?? '';
@@ -263,19 +332,38 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
       _message('Indica la fuente o referencia de los valores.');
       return;
     }
+    final portionText = _serving.text.trim();
+    final portion = portionText.isEmpty ? null : _parse(portionText);
+    if (portionText.isNotEmpty &&
+        (portion == null ||
+            !portion.isFinite ||
+            portion <= 0 ||
+            portion > 10000)) {
+      _message('La porción debe ser un peso en gramos mayor que cero.');
+      return;
+    }
+    if(_portionMode && portion==null){
+      _message('Ingresá el peso de la porción en gramos.');
+      return;
+    }
     final nutrients = <NutrientValue>[];
     for (final field in _nutrientFields) {
       final raw = _values[field.$1]!.text.trim();
       if (raw.isEmpty) {
         if (_nutrientFields.take(4).any((basic) => basic.$1 == field.$1)) {
           _message(
-            'Completa energía, proteínas, carbohidratos y grasas por 100 g.',
+            'Completa energía, proteínas, carbohidratos y grasas.',
           );
           return;
         }
         continue;
       }
-      final value = _parse(raw);
+      final input = _parse(raw);
+      double? value=input;
+      if(_portionMode && input!=null){
+        try{value=perHundred(input,portion!);}
+        on ArgumentError{_message('Revisá la cantidad por porción.');return;}
+      }
       final max = field.$1 == NutrientCodes.energyKcal
           ? 1000.0
           : field.$3 == NutrientUnit.gram
@@ -291,16 +379,6 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
       nutrients.add(
         NutrientValue(code: field.$1, valuePer100g: value, unit: field.$3),
       );
-    }
-    final portionText = _serving.text.trim();
-    final portion = portionText.isEmpty ? null : _parse(portionText);
-    if (portionText.isNotEmpty &&
-        (portion == null ||
-            !portion.isFinite ||
-            portion <= 0 ||
-            portion > 10000)) {
-      _message('La porción debe ser un peso en gramos mayor que cero.');
-      return;
     }
     setState(() => _busy = true);
     try {
@@ -339,33 +417,22 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
           ),
         );
       } else {
-        final country = (await AppSettingsRepository().load()).countryCode;
-        id = await (brand.isEmpty
-            ? _foods.addProfessionalFood(
-                name: name,
-                countryCode: country,
-                servingQuantity: portion,
-                servingUnit: portion == null ? null : 'g',
-                householdMeasure: measure.isEmpty ? null : measure,
-                sourceName: source.isEmpty ? null : source,
-                notes: notes.isEmpty ? null : notes,
-                nutrients: nutrients,
-                allergens: allergens,
-              )
-            : _foods.addBrandedFood(
-                name: name,
-                brand: brand,
-                countryCode: country,
-                servingQuantity: portion,
-                servingUnit: portion == null ? null : 'g',
-                householdMeasure: measure.isEmpty ? null : measure,
-                sourceName: source.isEmpty ? null : source,
-                notes: notes.isEmpty ? null : notes,
-                nutrients: nutrients,
-                allergens: allergens,
-              ));
+        final original=_original;
+        id=await NutriDatabase.instance.insertLibraryFood(Food(
+          name:name, brand:brand.isEmpty?null:brand, sourceName:source,
+          countryCode:original?.countryCode,
+          sourceType:brand.isEmpty?FoodSourceType.professionalCustom:FoodSourceType.brandLabel,
+          sourceFoodId:original?.sourceFoodId, sourceRelease:original?.sourceRelease,
+          servingQuantity:portion, servingUnit:portion==null?null:'g',
+          householdMeasure:measure.isEmpty?null:measure, notes:notes.isEmpty?null:notes,
+          nutrients:[...nutrients,if(original!=null)...original.nutrients.where((n)=>!_values.containsKey(n.code))],
+          portions:original?.portions??const [], allergens:allergens,
+        ),manualLimit:widget.premium?null:_freeLimit);
       }
-      _ownCount = await _foods.count();
+      if(!mounted)return;
+      _filter='Mis alimentos'; _group=null; _query.text=name;
+      _ownCount = await NutriDatabase.instance.countManual();
+      if(!mounted)return;
       _closeEditor();
       await _runSearch();
       _message(
@@ -402,7 +469,16 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
                 PatientDocumentText.foodDisplayName(food,'es'),
                 style: Theme.of(sheetContext).textTheme.headlineSmall,
               ),
-              if(food.isOfficial) Text(food.name),
+              if(food.isOfficial) ...[
+                Text(food.name),
+                FilledButton.tonalIcon(onPressed:_busy?null:(){
+                  Navigator.pop(sheetContext);
+                  _openEditor(food);
+                },icon:const Icon(Icons.copy),label:const Text('Duplicar y personalizar')),
+              ],
+              if(food.householdMeasure!=null || food.servingQuantity!=null)
+                Text([if(food.householdMeasure!=null) food.householdMeasure!,
+                      if(food.servingQuantity!=null) '${food.servingQuantity} ${food.servingUnit??"g"}'].join(' · ')),
               if(food.notes!=null && food.sourceFoodId?.startsWith('latam-')==true) Text(food.notes!),
               for(final p in food.portions.take(6))
                 Text('${p.amount ?? 1} ${p.measure ?? ''} ${p.modifier ?? ''} · ${p.gramWeight} g'),
@@ -515,7 +591,7 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
               Chip(
                 label: Text(
                   _privateReady
-                      ? 'Mi biblioteca · ' + _ownCount.toString()
+                      ? 'Propios · $_ownCount${widget.premium ? '' : ' de 10'}'
                       : 'Biblioteca no disponible',
                 ),
               ),
@@ -549,13 +625,17 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
                 icon: const Icon(Icons.add),
                 label: const Text('Nuevo alimento'),
               ),
+              if(widget.premium && !_busy && _privateReady) ...[
+              OutlinedButton.icon(onPressed:_export,icon:const Icon(Icons.download),label:const Text('Exportar CSV')),
               FoodImportButton(
                 onImported: () async {
-                  _ownCount = await _foods.count();
+                  _ownCount = await NutriDatabase.instance.countManual();
                   await _runSearch();
                   if (mounted) setState(() {});
                 },
               ),
+              ] else if(!widget.premium)
+                const Chip(label:Text('Premium · Importar y exportar CSV')),
             ],
           ),
         ],
@@ -574,14 +654,22 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 6),
-          const Text('Registra los valores por 100 g y conserva la fuente.'),
+          Text(_original!=null?'Editá la copia. El alimento original se conserva.':'Los cambios conservan las versiones usadas en recetas y planes.'),
           const SizedBox(height: 12),
           _field(_name, 'Nombre del alimento'),
           _field(_brand, 'Marca (opcional)'),
           _field(_source, 'Fuente / referencia (obligatoria)'),
           const SizedBox(height: 12),
+          Wrap(spacing:8,children:[
+            ChoiceChip(label:const Text('Por 100 g'),selected:!_portionMode,onSelected:(_)=>_switchBasis(false)),
+            ChoiceChip(label:const Text('Por porción'),selected:_portionMode,onSelected:(_)=>_switchBasis(true)),
+          ]),
+          const SizedBox(height:12),
+          _field(_serving, _portionMode?'Peso de la porción en gramos (obligatorio)':'Porción habitual en gramos', numeric:true),
+          _field(_measure,'Medida casera (ej.: 1 taza)'),
+          if(_portionMode) const Text('Copiá los datos de una porción. Al guardar se convierten a 100 g.'),
           Text(
-            'Energía y macronutrientes · por 100 g',
+            _portionMode?'Energía y macronutrientes · por porción':'Energía y macronutrientes · por 100 g',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           _numberGrid(_nutrientFields.take(4).toList()),
@@ -628,10 +716,9 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
             ],
           ),
           ExpansionTile(
-            title: const Text('Porción y notas'),
+            title: const Text('Notas'),
             children: [
-              _field(_serving, 'Porción habitual en gramos', numeric: true),
-              _field(_measure, 'Medida casera (ej.: 1 taza)'),
+
               _field(_notes, 'Notas del profesional'),
             ],
           ),
