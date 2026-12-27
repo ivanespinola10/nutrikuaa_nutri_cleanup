@@ -11,6 +11,12 @@ class PatientDocumentText {
   ];
 
   static const Map<String, String> _spanishOfficialNames = {
+    'oats, puffed': 'Avena inflada',
+    'avocado, hass, peeled, raw': 'Palta Hass cruda, pelada',
+    'cassava, raw': 'Mandioca cruda',
+    'milk, whole, 3.25% milkfat, with added vitamin d': 'Leche entera con vitamina D (3,25 % de grasa)',
+    'chicken, broiler or fryers, breast, skinless, boneless, meat only, cooked, braised': 'Pechuga de pollo braseada sin piel ni hueso',
+    'beef, ground, 90% lean meat / 10% fat, raw': 'Carne vacuna molida cruda (10 % de grasa)',
     'egg, white, dried': 'Clara de huevo deshidratada',
     'egg, white, raw, frozen, pasteurized':
         'Clara de huevo cruda, congelada y pasteurizada',

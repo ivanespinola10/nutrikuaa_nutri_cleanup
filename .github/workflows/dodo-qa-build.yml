@@ -43,7 +43,7 @@ jobs:
           mkdir -p qa-package/build qa-package/scripts qa-package/tools
           cp -r build/web qa-package/build/
           cp scripts/run_dodo_prebuilt.ps1 qa-package/scripts/
-          cp tools/serve_web_qa.py qa-package/tools/
+          cp tools/serve_web_qa.py tools/run-functions.cjs tools/serve-test.cjs qa-package/tools/
           cp firebase.json Probar-Nutri-Dodo.cmd PRUEBA-DODO.txt qa-package/
           python3 - <<'PY'
           import hashlib, json, pathlib

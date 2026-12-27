@@ -31,7 +31,7 @@ class FoodSourceSelector extends StatelessWidget {
           runSpacing: 8,
           children: [
             ChoiceChip(
-              label: const Text('Selección Nutrikuaa'),
+              label: const Text('Selección y LATAM'),
               selected: mode == FoodCatalogMode.nutrikuaa,
               onSelected: (_) => onChanged(FoodCatalogMode.nutrikuaa),
             ),
@@ -41,7 +41,7 @@ class FoodSourceSelector extends StatelessWidget {
               onSelected: (_) => onChanged(FoodCatalogMode.usda),
             ),
             ChoiceChip(
-              label: const Text('Ambas'),
+              label: const Text('Todas'),
               selected: mode == FoodCatalogMode.both,
               onSelected: (_) => onChanged(FoodCatalogMode.both),
             ),

@@ -5,6 +5,7 @@ import '../config/app_build_info.dart';
 import '../localization/nutri_i18n.dart';
 
 import '../application/food_catalog_mode.dart';
+import '../application/patient_document_text.dart';
 import '../application/food_placement_service.dart';
 import '../application/nutrikuaa_curated_foods.dart';
 import '../application/nutrition_calculator.dart';
@@ -23,7 +24,7 @@ class RecipeEditorPage extends StatefulWidget {
   const RecipeEditorPage({
     super.key,
     this.embedded = false,
-    this.foodCatalogMode = FoodCatalogMode.nutrikuaa,
+    this.foodCatalogMode = FoodCatalogMode.both,
     this.onFoodCatalogModeChanged,
   });
 
@@ -836,11 +837,11 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
             : Icons.inventory_2_outlined,
       ),
       title: Text(
-        food.brand == null ? food.name : '${food.name} · ${food.brand}',
+        PatientDocumentText.foodDisplayName(food, Localizations.localeOf(context).languageCode),
       ),
       subtitle: Text(
         food.sourceType == FoodSourceType.officialDatabase
-            ? '${NutrikuaaCuratedFoods.contains(food) ? 'Selección Nutrikuaa' : 'USDA'} · FDC ${food.sourceFoodId}'
+            ? food.sourceFoodId?.startsWith('latam-') == true ? food.sourceName! : '${NutrikuaaCuratedFoods.contains(food) ? 'Selección Nutrikuaa' : 'USDA'} · FDC ${food.sourceFoodId}'
             : NutriI18n.t('Biblioteca profesional'),
       ),
       trailing: FilledButton.tonal(
@@ -877,7 +878,7 @@ class _RecipeEditorPageState extends State<RecipeEditorPage> {
                   ),
                   subtitle: Text(
                     '${ingredient.grams.toStringAsFixed(0)} g'
-                    '${food.sourceFoodId == null ? '' : ' · FDC ${food.sourceFoodId}'}',
+                    '${food.sourceFoodId == null ? '' : ' · ${food.sourceName ?? 'Catálogo'} ${food.sourceFoodId}'}',
                   ),
                   trailing: Wrap(
                     spacing: 2,

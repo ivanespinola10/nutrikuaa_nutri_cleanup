@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../application/food_catalog_mode.dart';
 import '../application/food_library_service.dart';
-import '../application/nutrikuaa_curated_foods.dart';
+
 import '../application/unified_food_search_service.dart';
 import '../data/app_settings_repository.dart';
 import '../data/nutri_database.dart';
@@ -13,7 +13,11 @@ import '../domain/food.dart';
 import '../domain/nutrition/nutrient.dart';
 
 import 'food_import_button.dart';
-import 'food_source_selector.dart';
+import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../application/official_food_search_aliases.dart';
+import '../application/regional_catalog.dart';
+import '../application/patient_document_text.dart';
 
 const _nutrientFields = <(String, String, NutrientUnit)>[
   (NutrientCodes.energyKcal, 'Energía (kcal)', NutrientUnit.kilocalorie),
@@ -57,7 +61,7 @@ class NutriCatalogWorkspacePage extends StatefulWidget {
   const NutriCatalogWorkspacePage({
     super.key,
     this.embedded = false,
-    this.foodCatalogMode = FoodCatalogMode.nutrikuaa,
+    this.foodCatalogMode = FoodCatalogMode.both,
     this.onFoodCatalogModeChanged,
   });
 
@@ -68,7 +72,23 @@ class NutriCatalogWorkspacePage extends StatefulWidget {
 
 class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
   final _foods = FoodLibraryService();
-  final _search = UnifiedFoodSearchService();
+  Timer? _timer;
+  int _ticket=0, _page=0, _totalRegional=0, _sort=0;
+  bool _more=false;
+  String _filter='Todas';
+  String? _group;
+  List<String> _groups=[];
+  Set<String> _stars={};
+  static const _starKey='nutri_catalog_stars_v1';
+  static const _size=16;
+  static const _codes=[NutrientCodes.energyKcal,NutrientCodes.protein,NutrientCodes.carbohydrate,NutrientCodes.fat];
+  Future<void> _toggle(Food food) async {
+    final id=food.sourceFoodId!;
+    setState((){if(!_stars.add(id)) _stars.remove(id);});
+    await (await SharedPreferences.getInstance()).setStringList(_starKey,_stars.toList());
+    if(mounted && _filter=='Favoritos') await _runSearch();
+  }
+
   final _official = OfficialFoodCatalog();
   final _query = TextEditingController();
   final _name = TextEditingController();
@@ -113,6 +133,7 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
 
   @override
   void dispose() {
+    _timer?.cancel();
     for (final controller in [
       _query,
       _name,
@@ -147,24 +168,53 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
     } catch (error) {
       _error = 'Catálogo: $error';
     }
-    if (_privateReady) await _runSearch();
+    try {
+      final rows=await RegionalCatalog.shared.rows;
+      _totalRegional=rows.length;
+      _groups=rows.map<String>((r)=>r[3] as String).toSet().toList()..sort();
+      _stars=(await SharedPreferences.getInstance()).getStringList(_starKey)?.toSet() ?? <String>{};
+    } catch (_) { _error='No se pudo abrir el catálogo regional.'; }
+    if (mounted && _privateReady) await _runSearch();
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _runSearch() async {
-    if (!_privateReady) return;
+  Future<void> _runSearch({int page=0}) async {
+    if(!_privateReady || !mounted) return;
+    _timer?.cancel();
+    final ticket=++_ticket;
+    final q=_query.text.trim();
+    final offset=page*_size;
+    final all=_filter=='Todas', stars=_filter=='Favoritos';
+    final en=OfficialFoodSearchAliases.forOfficialCatalog(q);
     try {
-      final result = await _search.search(
-        _query.text.trim(),
-        professionalLimit: 25,
-        officialLimit: 25,
-        catalogMode: widget.foodCatalogMode,
-      );
-      if (mounted) setState(() => _results = result);
-    } catch (error) {
-      if (mounted) setState(() => _error = 'Búsqueda: $error');
-    }
+      final own=all || _filter=='Mis alimentos'
+        ? await NutriDatabase.instance.searchFoods(q,limit:offset+_size+1) : <Food>[];
+      final local=all || _filter=='LATAM' || stars
+        ? await RegionalCatalog.shared.search(q,_size+1,offset:offset,group:_group,favorites:stars?_stars:null)
+        : <Food>[];
+      final usda=stars
+        ? (await _official.searchBySourceFoodIds(en,_stars.where((v)=>!v.startsWith('latam-')).toSet(),limit:offset+_size+1)).skip(offset).toList()
+        : all || _filter=='USDA' ? await _official.browse(en,limit:_size+1,offset:offset) : <Food>[];
+      if(!mounted || ticket!=_ticket) return;
+      setState((){
+        _page=page;
+        _more=own.length>offset+_size || local.length>_size || usda.length>_size;
+        _results=FoodSearchResults(professional:own.skip(offset).take(_size).toList(),
+          curated:local.take(_size).toList(), official:usda.take(_size).toList());
+      });
+    } catch(e){if(mounted && ticket==_ticket) setState(()=>_error='Búsqueda: $e');}
   }
+
+  void _select(String filter) {
+    setState((){_filter=filter; _group=null;});
+    _runSearch();
+  }
+
+  Widget _pages()=>Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+    IconButton(tooltip:'Anterior',onPressed:_page==0?null:()=>_runSearch(page:_page-1),icon:const Icon(Icons.chevron_left)),
+    Text('Página ${_page+1}'),
+    IconButton(tooltip:'Siguiente',onPressed:_more?()=>_runSearch(page:_page+1):null,icon:const Icon(Icons.chevron_right)),
+  ]);
 
   void _openEditor([Food? food]) {
     _editing = food;
@@ -349,10 +399,13 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
             padding: const EdgeInsets.all(24),
             children: [
               Text(
-                food.name,
+                PatientDocumentText.foodDisplayName(food,'es'),
                 style: Theme.of(sheetContext).textTheme.headlineSmall,
               ),
-              if (food.brand != null) Text(food.brand!),
+              if(food.isOfficial) Text(food.name),
+              if(food.notes!=null && food.sourceFoodId?.startsWith('latam-')==true) Text(food.notes!),
+              for(final p in food.portions.take(6))
+                Text('${p.amount ?? 1} ${p.measure ?? ''} ${p.modifier ?? ''} · ${p.gramWeight} g'),
               const SizedBox(height: 12),
               Text('Fuente: ' + (food.sourceName ?? 'No declarada')),
               if (food.sourceFoodId != null) Text('ID: ' + food.sourceFoodId!),
@@ -419,7 +472,7 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
             children: [
               Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 900),
+                  constraints: const BoxConstraints(maxWidth: 1150),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -466,6 +519,7 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
                       : 'Biblioteca no disponible',
                 ),
               ),
+              if(_totalRegional>0) Chip(label: Text('LATAM · $_totalRegional alimentos')),
               Chip(
                 label: Text(
                   _catalogReady
@@ -635,120 +689,62 @@ class _NutriCatalogWorkspacePageState extends State<NutriCatalogWorkspacePage> {
     ),
   );
 
-  Widget _searchCard() => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Buscar alimentos',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Elige qué base quieres consultar. Puedes cambiarla sin conexión.',
-          ),
-          const SizedBox(height: 10),
-          FoodSourceSelector(
-            mode: widget.foodCatalogMode,
-            onChanged: (mode) {
-              widget.onFoodCatalogModeChanged?.call(mode);
-              if (widget.onFoodCatalogModeChanged == null) {
-                _runSearch();
-              }
-            },
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _query,
-            onSubmitted: (_) => _runSearch(),
-            decoration: InputDecoration(
-              labelText: 'Nombre del alimento',
-              hintText: 'Ej.: leche entera, arroz, pollo',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                tooltip: 'Buscar',
-                onPressed: _runSearch,
-                icon: const Icon(Icons.arrow_forward),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (_results.professional.isNotEmpty) ...[
-            const Text(
-              'Mi biblioteca',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            ..._results.professional.map(_foodTile),
-          ],
-          if (_results.curated.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            const Text(
-              'Selección Nutrikuaa',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            ..._results.curated.map(_foodTile),
-          ],
-          if (_results.official.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              widget.foodCatalogMode == FoodCatalogMode.both
-                  ? 'USDA completo · otros resultados'
-                  : 'USDA completo',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            ..._results.official.map(_foodTile),
-          ],
-          if (_results.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(18),
-              child: Text('No se encontraron alimentos para esta búsqueda.'),
-            ),
-        ],
-      ),
-    ),
-  );
+  Widget _searchCard() {
+    final foods=_results.combined;
+    if(_sort==1) foods.sort((a,b)=>RegionalCatalog.fold(a.name).compareTo(RegionalCatalog.fold(b.name)));
+    if(_sort==2) foods.sort((a,b)=>(b.nutrient(NutrientCodes.protein)?.valuePer100g ?? -1).compareTo(a.nutrient(NutrientCodes.protein)?.valuePer100g ?? -1));
+    return Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        TextField(controller:_query,onSubmitted:(_)=>_runSearch(),onChanged:(_){
+          _timer?.cancel(); _ticket++;
+          _timer=Timer(const Duration(milliseconds:300),()=>_runSearch());
+        },decoration:InputDecoration(labelText:'Buscar alimentos',hintText:'Mandioca, avena, pechuga de pollo…',
+          prefixIcon:const Icon(Icons.search),suffixIcon:IconButton(tooltip:'Limpiar',icon:const Icon(Icons.clear),onPressed:(){_query.clear();_runSearch();}))),
+        const SizedBox(height:10),
+        Wrap(spacing:8,runSpacing:4,children:[
+          for(final label in ['Todas','LATAM','USDA','Mis alimentos','Favoritos'])
+            ChoiceChip(label:Text(label),selected:_filter==label,onSelected:(_)=>_select(label)),
+        ]),
+        if(_filter=='LATAM') Wrap(spacing:6,children:[
+          for(final g in _groups) FilterChip(label:Text(g),selected:_group==g,onSelected:(v){
+            setState(()=>_group=v?g:null);_runSearch();
+          }),
+        ]),
+        Wrap(spacing:16,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          const Text('Por 100 g · — indica dato ausente'),
+          DropdownButton<int>(value:_sort,items:[
+            for(final entry in ['Orden original','A–Z en esta página','Más proteína en esta página'].asMap().entries)
+              DropdownMenuItem(value:entry.key,child:Text(entry.value))
+          ],onChanged:(v)=>setState(()=>_sort=v??0)),
+          _pages(),
+        ]),
+        if(foods.isEmpty) Padding(padding:const EdgeInsets.all(16),child:Text(_filter=='Favoritos'?'Marcá la estrella de un alimento del catálogo o cambiá la búsqueda.':'Sin resultados. Probá otra fuente o palabra.')),
+        for(final food in foods) _foodTile(food),
+        if(foods.length>5) _pages(),
+      ])));
+  }
 
-  Widget _foodTile(Food food) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    title: Text(food.name),
-    subtitle: Text(
-      [
-        if (food.brand != null) food.brand!,
-        if (food.isOfficial)
-          (NutrikuaaCuratedFoods.contains(food)
-                  ? 'Selección Nutrikuaa'
-                  : 'USDA') +
-              ' · FDC ' +
-              (food.sourceFoodId ?? '-'),
-        if (food.sourceType == FoodSourceType.imported)
-          'Base importada · ' + (food.sourceName ?? 'Sin nombre'),
-        if (!food.isOfficial && food.sourceType != FoodSourceType.imported)
-          'Biblioteca profesional',
-        if (food.nutrient(NutrientCodes.energyKcal) != null)
-          food
-                  .nutrient(NutrientCodes.energyKcal)!
-                  .valuePer100g
-                  .toStringAsFixed(0) +
-              ' kcal/100 g',
-      ].join(' · '),
-    ),
-    trailing: Wrap(
-      spacing: 0,
-      children: [
-        IconButton(
-          tooltip: 'Ver ficha',
-          onPressed: () => _showDetails(food),
-          icon: const Icon(Icons.info_outline),
-        ),
-        if (food.isUserEditable)
-          IconButton(
-            tooltip: 'Editar alimento',
-            onPressed: _busy ? null : () => _openEditor(food),
-            icon: const Icon(Icons.edit_outlined),
-          ),
-      ],
-    ),
-  );
+  Widget _foodTile(Food food) {
+    final id=food.sourceFoodId;
+    final regional=id?.startsWith('latam-')==true;
+    final numbers=[for(final c in _codes) food.nutrient(c)?.valuePer100g.toStringAsFixed(c==_codes.first?0:1) ?? '—'];
+    const labels=['kcal','Prot. g','Carb. g','Grasa g'];
+    return LayoutBuilder(builder:(context,box){
+      final wide=box.maxWidth>=740;
+      return Column(children:[ListTile(contentPadding:EdgeInsets.zero,onTap:()=>_showDetails(food),
+        title:Text(PatientDocumentText.foodDisplayName(food,'es')),
+        subtitle:Text([
+          if(regional) food.sourceName ?? 'LATAM'
+          else if(food.isOfficial) 'USDA · FDC $id'
+          else food.sourceName ?? 'Mi biblioteca',
+          if(!wide) [for(int i=0;i<4;i++) '${numbers[i]} ${labels[i]}'].join(' · '),
+        ].join(' · ')),
+        trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+          if(wide) for(int i=0;i<4;i++) SizedBox(width:75,child:Text('${numbers[i]}\n${labels[i]}',textAlign:TextAlign.end)),
+          if(food.isOfficial && id!=null) IconButton(tooltip:'Favorito',onPressed:()=>_toggle(food),icon:Icon(_stars.contains(id)?Icons.star:Icons.star_border)),
+          if(food.isUserEditable) IconButton(tooltip:'Editar alimento',onPressed:_busy?null:()=>_openEditor(food),icon:const Icon(Icons.edit_outlined)),
+          IconButton(tooltip:'Ver ficha',onPressed:()=>_showDetails(food),icon:const Icon(Icons.info_outline)),
+        ])),const Divider(height:1)]);
+    });
+  }
 }

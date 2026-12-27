@@ -3,6 +3,7 @@ import '../data/nutri_database.dart';
 import '../data/official_food_catalog.dart';
 import '../domain/food.dart';
 import 'food_catalog_mode.dart';
+import 'regional_catalog.dart';
 import 'nutrikuaa_curated_foods.dart';
 import 'official_food_search_aliases.dart';
 
@@ -107,6 +108,15 @@ class UnifiedFoodSearchService {
       }
     }
 
+    if (includeOfficial && catalogMode != FoodCatalogMode.usda) {
+      final local = await RegionalCatalog.shared.search(trimmed, officialLimit);
+      official = [
+        for (int i=0; i<local.length || i<official.length; i++) ...[
+          if (i<local.length) local[i],
+          if (i<official.length) official[i],
+        ]
+      ];
+    }
     final snapshotKeys = professional
         .where((food) => food.sourceType == FoodSourceType.officialSnapshot)
         .map(_sourceKey)

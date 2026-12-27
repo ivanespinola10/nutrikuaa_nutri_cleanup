@@ -29,7 +29,10 @@ class OfficialFoodCatalog {
     return (result.first['count'] as num?)?.toInt() ?? 0;
   }
 
-  Future<List<Food>> search(String query, {int limit = 50}) async {
+  Future<List<Food>> search(String query, {int limit = 50}) =>
+      browse(query,limit:limit);
+
+  Future<List<Food>> browse(String query,{int limit=25,int offset=0}) async {
     final db = await _open();
     if (db == null) return const [];
 
@@ -43,8 +46,8 @@ class OfficialFoodCatalog {
     if (tokens.isEmpty) {
       rows = await db.rawQuery(
         'SELECT * FROM foods '
-        'ORDER BY $_sourceRankSql, name COLLATE NOCASE LIMIT ?',
-        [limit],
+        'ORDER BY $_sourceRankSql, name COLLATE NOCASE, id LIMIT ? OFFSET ?',
+        [limit, offset],
       );
     } else {
       final predicates = List.filled(
@@ -56,8 +59,8 @@ class OfficialFoodCatalog {
         'ORDER BY $_sourceRankSql, '
         'CASE WHEN LOWER(name) = LOWER(?) THEN 0 '
         'WHEN INSTR(LOWER(name), LOWER(?)) = 1 THEN 1 '
-        'ELSE 2 END, name COLLATE NOCASE LIMIT ?',
-        [...tokens, trimmed, tokens.first, limit],
+        'ELSE 2 END, name COLLATE NOCASE, id LIMIT ? OFFSET ?',
+        [...tokens, trimmed, tokens.first, limit, offset],
       );
     }
 

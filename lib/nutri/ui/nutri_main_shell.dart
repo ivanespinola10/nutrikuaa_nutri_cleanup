@@ -55,7 +55,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
   int? _documentPatientId;
   int? _documentPlanId;
   final _foodCatalogModeStore = FoodCatalogModeStore();
-  FoodCatalogMode _foodCatalogMode = FoodCatalogMode.nutrikuaa;
+  FoodCatalogMode _foodCatalogMode = FoodCatalogMode.both;
 
   @override
   void initState() {

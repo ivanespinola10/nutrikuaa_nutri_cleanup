@@ -9,7 +9,7 @@ class FoodCatalogModeStore {
     final preferences = await SharedPreferences.getInstance();
     final stored = preferences.getString(_key);
     return FoodCatalogMode.values.where((mode) => mode.name == stored).firstOrNull ??
-        FoodCatalogMode.nutrikuaa;
+        FoodCatalogMode.both;
   }
 
   Future<void> save(FoodCatalogMode mode) async {

@@ -526,7 +526,7 @@ class OfflinePlanAssistantService {
                   final grams = (item.grams * factorFor(item))
                       .clamp(25.0, 450.0)
                       .toDouble();
-                  return item.copyWith(grams: grams);
+                  return item.copyWith(grams: grams.roundToDouble());
                 })
                 .toList(growable: false),
           ),

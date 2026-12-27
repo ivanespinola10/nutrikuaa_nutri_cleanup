@@ -2,6 +2,10 @@ class OfficialFoodSearchAliases {
   OfficialFoodSearchAliases._();
 
   static const Map<String, String> _aliases = {
+    'mandioca': 'cassava', 'yuca': 'cassava',
+    'palta': 'avocado', 'aguacate': 'avocado',
+    'cocida': 'cooked', 'cocido': 'cooked', 'crudo': 'raw', 'cruda': 'raw',
+    'integral': 'brown', 'blanco': 'white', 'inflada': 'puffed',
     'leche': 'milk',
     'yogur': 'yogurt',
     'yogurt': 'yogurt',
@@ -108,7 +112,7 @@ class OfficialFoodSearchAliases {
     if (exact != null) return exact;
 
     final tokens = normalized.split(RegExp(r'[\s,;]+'));
-    return tokens.map((token) => _aliases[token] ?? token).join(' ');
+    return tokens.where((t)=>t!="de" && t!="del").map((token) => _aliases[token] ?? token).join(' ');
   }
 
   static List<String> forProfessionalCatalog(String query) {

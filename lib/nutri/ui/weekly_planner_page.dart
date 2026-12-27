@@ -41,7 +41,7 @@ class WeeklyPlannerPage extends StatefulWidget {
   const WeeklyPlannerPage({
     super.key,
     this.refreshToken = 0,
-    this.foodCatalogMode = FoodCatalogMode.nutrikuaa,
+    this.foodCatalogMode = FoodCatalogMode.both,
     this.onFoodCatalogModeChanged,
     this.preferredPatientId,
     this.preferredPlanId,
@@ -1515,11 +1515,11 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
                 : Icons.inventory_2_outlined,
           ),
           title: Text(
-            food.brand == null ? food.name : '${food.name} · ${food.brand}',
+            PatientDocumentText.foodDisplayName(food, Localizations.localeOf(context).languageCode),
           ),
           subtitle: Text(
             food.sourceType == FoodSourceType.officialDatabase
-                ? '${NutrikuaaCuratedFoods.contains(food) ? 'Selección Nutrikuaa' : 'USDA'} · FDC ${food.sourceFoodId}'
+                ? food.sourceFoodId?.startsWith('latam-') == true ? food.sourceName! : '${NutrikuaaCuratedFoods.contains(food) ? 'Selección Nutrikuaa' : 'USDA'} · FDC ${food.sourceFoodId}'
                 : NutriI18n.t('Biblioteca profesional'),
           ),
           trailing: OutlinedButton(
