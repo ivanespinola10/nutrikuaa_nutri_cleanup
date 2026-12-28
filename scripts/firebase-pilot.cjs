@@ -28,7 +28,7 @@ async function run(){
     const env=fs.readFileSync(path,'utf8').replace(/^\uFEFF/,'');
     const names=['NUTRI_DODO_PRODUCT_ID','NUTRI_DODO_ENVIRONMENT','NUTRI_ALLOW_LIVE_DODO','NUTRI_LICENSE_PILOT','NUTRI_ALLOWED_ORIGINS'];
     const lines=env.split(/\r?\n/).filter(l=>!names.includes(l.replace(/^\s*export\s+/,'').split('=')[0].trim()));
-    lines.push(...[product,'live','true',(Date.now()+7200000)+'_'+hash,origin+',https://nutrikuaa-nutri.web.app'].map((val,i)=>names[i]+'='+val));
+    lines.push(...[product,'live','true',(Date.now()+7200000)+'_'+hash,origin+',https://nutrikuaa-nutri.web.app,http://127.0.0.1:18766'].map((val,i)=>names[i]+'='+val));
     fs.writeFileSync(path,lines.join('\n')+'\n');
     console.log('Piloto de Nutri limitado a una licencia durante 2 horas.');
     return;
