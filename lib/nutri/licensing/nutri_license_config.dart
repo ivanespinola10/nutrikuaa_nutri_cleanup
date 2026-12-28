@@ -59,7 +59,20 @@ class NutriLicenseConfig {
       licenseServiceUrl == qaServiceUrl &&
       _checkoutUrl == qaCheckoutUrl;
 
+  static const pilotRequested = bool.fromEnvironment('NUTRI_LIVE_PILOT');
+
+  static bool get localPilot =>
+      pilotRequested &&
+      !const bool.fromEnvironment('NUTRI_PRODUCTION') &&
+      !loopbackQaRequested &&
+      !NutriBuildInfo.previewRequested &&
+      allowLiveEnvironment &&
+      environment == LicensingEnvironment.live &&
+      _checkoutUrl.isEmpty &&
+      Uri.base.origin == 'http://127.0.0.1:18766';
+
   static String get checkoutUrl {
+    if (pilotRequested) return '';
     if (!isActivationConfigured) return '';
     if (isLoopbackQa) return qaCheckoutUrl;
     if (environment != LicensingEnvironment.live) return '';
@@ -73,13 +86,14 @@ class NutriLicenseConfig {
     if (productId.trim().isEmpty || licensePublicKeyBase64.trim().isEmpty) {
       return false;
     }
+    if (pilotRequested && !localPilot) return false;
     if (loopbackQaRequested) return isLoopbackQa;
     if (environment == LicensingEnvironment.test) {
       return !allowLiveEnvironment &&
           !const bool.fromEnvironment('NUTRI_PRODUCTION') &&
           isSecureEndpoint(licenseServiceUrl);
     }
-    return NutriBuildInfo.isProduction &&
+    return (NutriBuildInfo.isProduction || localPilot) &&
         allowLiveEnvironment &&
         !NutriBuildInfo.previewRequested &&
         productId == liveProductId &&
