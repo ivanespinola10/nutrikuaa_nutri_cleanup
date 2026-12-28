@@ -36,6 +36,7 @@ class _LicenseSettingsCardState extends State<LicenseSettingsCard> {
         content: TextField(
           controller: controller,
           autofocus: true,
+          obscureText: true,
           autocorrect: false,
           enableSuggestions: false,
           decoration: const InputDecoration(
@@ -217,6 +218,8 @@ class _LicenseSettingsCardState extends State<LicenseSettingsCard> {
                   : 'Gratis hasta 3 pacientes activos. Con Premium podés gestionar '
                     'pacientes ilimitados y personalizar tus planes en PDF.',
             ),
+            if (NutriLicenseConfig.localPilot)
+              const Text('Piloto privado · Solo datos ficticios. Desactivá esta instalación al terminar.'),
             if (canBuy) ...[
               const SizedBox(height: 8),
               const Text('Pago único · Hasta 3 activaciones. Cada perfil de navegador '
