@@ -106,6 +106,18 @@ test('LIVE simulation: origin, product, signature, one slot, release and denial'
   f.params.NUTRI_DODO_PRODUCT_ID = product;
   assert.equal((await f.call('activate','https://localhost')).code,403);
   assert.deepEqual(f.calls,[]);
+  const hash=core.licenseHash(f.params.NUTRI_LICENSE_HASH_SECRET,'synthetic-key');
+  for(const config of [undefined,'bad',(Date.now()-1000)+'_'+hash]){
+    f.params.NUTRI_LICENSE_PILOT=config;
+    assert.equal((await call('activate')).body.code,'PILOT_CLOSED');
+  }
+  const prefix=(Date.now()+60000)+'_';
+  f.params.NUTRI_LICENSE_PILOT=prefix+'a'.repeat(64);
+  for(const action of ['activate','validate','deactivate']){
+    assert.equal((await call(action)).body.code,'PILOT_ONLY');
+  }
+  assert.deepEqual(f.calls,[]);
+  f.params.NUTRI_LICENSE_PILOT=prefix+hash;
   const first = await call('activate');
   assert.equal(first.code,200);
   const pub = f.keys.publicKey.export({type:'spki',format:'pem'});
