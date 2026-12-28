@@ -36,6 +36,8 @@ function fixture() {
   const service = {};
   let reply = { valid:true };
   const fetch = async (url, opts) => {
+    assert.equal(new URL(url).origin, params.NUTRI_DODO_ENVIRONMENT === 'live'
+      ? 'https://live.dodopayments.com' : 'https://test.dodopayments.com');
     const path = new URL(url).pathname;
     calls.push(path);
     if (path === '/licenses/activate') {
@@ -49,9 +51,9 @@ function fixture() {
     exports:service, require: name => deps[name], process:{env:{}}, fetch,
     AbortController, setTimeout, clearTimeout,
   });
-  async function call(action='activate') {
+  async function call(action='activate',origin) {
     const res = { set(){}, status(code){ this.code=code; return this; }, json(body){ this.body=body; } };
-    await service.nutriLicense({headers:{},method:'POST',body:{
+    await service.nutriLicense({headers:{origin},method:'POST',body:{
       action, license_key:'synthetic-key', installation_id:'synthetic_installation_1',
     }},res);
     return res;
@@ -89,4 +91,35 @@ test('disabled live mode never contacts provider', async () => {
   f.params.NUTRI_DODO_ENVIRONMENT='live';
   assert.equal((await f.call()).body.code,'LIVE_DISABLED');
   assert.deepEqual(f.calls,[]);
+});
+
+test('LIVE simulation: origin, product, signature, one slot, release and denial', async () => {
+  const f = fixture();
+  const origin = 'https://nutri.nutrikuaa.com';
+  const product = 'pdt_0NuzyzqOzYLoq6nOs3HEt';
+  Object.assign(f.params, {
+    NUTRI_DODO_ENVIRONMENT:'live', NUTRI_ALLOW_LIVE_DODO:true,
+    NUTRI_ALLOWED_ORIGINS:origin, NUTRI_DODO_PRODUCT_ID:'pdt_wrong',
+  });
+  const call = action => f.call(action, origin);
+  assert.equal((await call('activate')).body.code, 'INVALID_TARGET');
+  f.params.NUTRI_DODO_PRODUCT_ID = product;
+  assert.equal((await f.call('activate','https://localhost')).code,403);
+  assert.deepEqual(f.calls,[]);
+  const first = await call('activate');
+  assert.equal(first.code,200);
+  const pub = f.keys.publicKey.export({type:'spki',format:'pem'});
+  const payload = core.verifyEntitlement(first.body.token,pub);
+  assert.equal(payload.product_id,product);
+  assert.equal(payload.installation_id,'synthetic_installation_1');
+  assert.equal(payload.tier,'premium');
+  assert.equal((await call('activate')).body.idempotent,true);
+  assert.equal((await call('validate')).body.valid,true);
+  assert.equal((await call('deactivate')).body.deactivated,true);
+  assert.equal((await call('deactivate')).body.already_inactive,true);
+  const after = await call('validate');
+  assert.equal(after.code,404);
+  assert.equal(after.body.token,undefined);
+  assert.deepEqual(f.calls,['/licenses/activate','/licenses/validate',
+    '/licenses/validate','/licenses/deactivate']);
 });
