@@ -39,6 +39,8 @@ const dodoEnvironment = defineString('NUTRI_DODO_ENVIRONMENT', {
 const allowLive = defineBoolean('NUTRI_ALLOW_LIVE_DODO', {
   default: false,
 });
+// LIVE is restricted to one pilot key until public rollout is approved.
+const pilot = defineString('NUTRI_LICENSE_PILOT', { default: 'off' });
 const allowedOrigins = defineString('NUTRI_ALLOWED_ORIGINS', {
   default:
     'https://nutri.nutrikuaa.com,https://nutrikuaa-nutri.web.app,http://localhost:8080',
@@ -496,6 +498,15 @@ exports.nutriLicense = onRequest(
       const input = normalizeRequest(req.body);
       const secret = hashSecret.value();
       const keyHash = licenseHash(secret, input.licenseKey);
+      if (liveMode(dodoEnvironment.value())) {
+        const match = /^(\d{13})_([a-f0-9]{64})$/.exec(pilot.value() || '');
+        if (!match || Number(match[1]) <= Date.now()) {
+          throw new HttpError(503, 'PILOT_CLOSED', 'Pilot unavailable.');
+        }
+        if (match[2] !== keyHash) {
+          throw new HttpError(403, 'PILOT_ONLY', 'Restricted pilot.');
+        }
+      }
       const recordId = activationRecordId(
         secret,
         input.licenseKey,
