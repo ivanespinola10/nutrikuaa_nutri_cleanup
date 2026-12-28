@@ -13,6 +13,7 @@ function acceptsOrigin(origin, configured, environment) {
   if (liveMode(environment)) {
     return configured.includes(origin) && [
       'https://nutri.nutrikuaa.com', 'https://nutrikuaa-nutri.web.app',
+      'http://127.0.0.1:18766',
     ].includes(origin);
   }
   return local || configured.includes(origin);
