@@ -42,6 +42,10 @@ if __name__ == "__main__":
     dodo_test = "--dodo-test" in sys.argv
     preview = "--preview" in sys.argv or dodo_test
     port = 18765 if dodo_test else (18764 if '--premium' in sys.argv else (18763 if preview else 8080))
+    if "--live-pilot" in sys.argv:
+        if len(sys.argv) != 2:
+            raise SystemExit("Modo incompatible")
+        preview, port = True, 18766
     with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
         if preview:
             url = f"http://127.0.0.1:{port}/"
