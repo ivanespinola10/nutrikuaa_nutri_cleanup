@@ -1,3 +1,4 @@
+param([switch]$BrowserPilot)
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 $tests = @(Get-ChildItem -Path 'functions/test/*.test.js' -File | ForEach-Object { $_.FullName })
@@ -19,6 +20,7 @@ try {
     } finally {
         [System.IO.File]::WriteAllBytes($pathEnv, $before)
     }
+    if ($BrowserPilot) { return }
     $credential.Password | node scripts/firebase-pilot.cjs verify
     if ($LASTEXITCODE -ne 0) { throw 'Prueba incompleta. No repetir sin revisar instancias.' }
 } finally {
