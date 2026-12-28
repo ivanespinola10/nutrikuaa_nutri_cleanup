@@ -104,3 +104,13 @@ The vault screen checks persistence on entry. Only the explicit button requests 
 CI runs 50671657707 and 50671663752 passed all seven browser navigations per run with the hosting policy enforced privately. Hosting remains report-only. The offline scenarios detected no external HTTP requests. The test runner checks readiness without unsafe-eval. The licensing client sends action, license key and installation ID to the configured service. Checkout opens separately. Neither payment nor activation was exercised by those runs.
 
 The commercial Flutter client drops Firebase Core, Auth and Firestore. Historical tester sources are preserved as text under docs/legacy-beta. Use feature/public-beta-freemium for the original tester workflow. The licensing backend under functions still uses Firebase Admin and Firestore. This change performs no deployment or migration.
+
+### Nutri RC4 — 2026-12-27 pilot results
+
+The operator confirmed LIVE activation, revalidation and deactivation directly with Dodo and via Firebase. The isolated web pilot on port 18766 activated Premium, reopened offline and was reported validated and deactivated. This used a manually imported key. No paid order or automatic fulfillment was verified.
+
+The public demo worker ID starts with 513b0899a753. All 49 asset hashes matched. A local replay of these files in Chromium under the Hosting CSP tested persistent storage with simulated grant, denial, unavailable API and rejected API calls. The UI requested permission only on user action and showed a warning when persistence could not be confirmed. This does not establish retention on every device.
+
+The public license mode defaults to false. It requires NUTRI_PUBLIC_LICENSES=true, NUTRI_ALLOW_LIVE_DODO=true, NUTRI_LICENSE_PILOT=off, the configured Nutri LIVE product and the canonical browser origin https://nutri.nutrikuaa.com. Origin checks are browser restrictions only. The provider and signed per-installation entitlement validate access. Keep this mode off until release acceptance. Never publish an expiring pilot as the commercial backend. Disable both imported pilot keys in Dodo before launch, especially the predictable first key. Revoke neither a customer license nor the product entitlement.
+
+Still verify automatic delivery for the LIVE product, product terms and regional catalog rights, visual PDF output in Chrome and Edge, and encrypted backup recovery on the target release before clinical release. Keep synthetic data warnings and the clinical gate until accepted.
