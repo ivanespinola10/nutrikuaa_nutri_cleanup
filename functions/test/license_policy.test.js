@@ -26,6 +26,10 @@ test('cached licenses require matching product and scope', () => {
 test('live browser requests require configured Nutri origin', () => {
   const local = 'http://127.0.0.1:18765';
   const site = 'https://nutri.nutrikuaa.com';
+  const pilot='http://127.0.0.1:18766';
+  assert.ok(!acceptsOrigin(pilot, [], 'live'));
+  assert.ok(acceptsOrigin(pilot, [pilot], 'live'));
+  assert.ok(!acceptsOrigin(pilot+'.example.com', [pilot], 'live'));
   assert.ok(acceptsOrigin(local, [], 'test'));
   assert.ok(!acceptsOrigin(local, [local], 'live'));
   assert.ok(!acceptsOrigin(site, [], 'live'));
