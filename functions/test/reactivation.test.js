@@ -42,7 +42,7 @@ function fixture() {
     calls.push(path);
     if (path === '/licenses/activate') {
       return new Response(JSON.stringify({ id:'instance1', license_key_id:'license1',
-        product:{product_id:params.NUTRI_DODO_PRODUCT_ID} }), { status:201 });
+        product:{product_id:params.providerProduct || params.NUTRI_DODO_PRODUCT_ID} }), { status:201 });
     }
     assert.equal(JSON.parse(opts.body).license_key_instance_id, 'instance1');
     return new Response(JSON.stringify(reply));
@@ -134,4 +134,49 @@ test('LIVE simulation: origin, product, signature, one slot, release and denial'
   assert.equal(after.body.token,undefined);
   assert.deepEqual(f.calls,['/licenses/activate','/licenses/validate',
     '/licenses/validate','/licenses/deactivate']);
+});
+
+function publicFixture() {
+  const f=fixture();
+  Object.assign(f.params,{
+    NUTRI_DODO_ENVIRONMENT:'live',NUTRI_ALLOW_LIVE_DODO:true,
+    NUTRI_DODO_PRODUCT_ID:'pdt_0NuzyzqOzYLoq6nOs3HEt',
+    NUTRI_ALLOWED_ORIGINS:'https://nutri.nutrikuaa.com,http://127.0.0.1:18766,https://nutrikuaa-nutri.web.app',
+    NUTRI_LICENSE_PILOT:'off',NUTRI_PUBLIC_LICENSES:true,
+  });
+  return f;
+}
+
+const publicSite='https://nutri.nutrikuaa.com';
+test('public release excludes pilot, other origins and disabled LIVE', async()=>{
+  const f=publicFixture();
+  for(const origin of [undefined, 'http://127.0.0.1:18766','https://nutrikuaa-nutri.web.app']){
+    assert.equal((await f.call('activate',origin)).code,403);
+  }
+  f.params.NUTRI_LICENSE_PILOT='active';
+  assert.equal((await f.call('activate',publicSite)).body.code,'ROLLOUT_CONFLICT');
+  f.params.NUTRI_LICENSE_PILOT='off';
+  f.params.NUTRI_ALLOW_LIVE_DODO=false;
+  assert.equal((await f.call('activate',publicSite)).body.code,'LIVE_DISABLED');
+  assert.deepEqual(f.calls,[]);
+});
+
+test('public release requires provider approval and rejects revoked licenses',async()=>{
+  const f=publicFixture();
+  const first=await f.call('activate',publicSite);
+  assert.equal(first.code,200);
+  assert.ok(core.verifyEntitlement(first.body.token,f.keys.publicKey.export({type:'spki',format:'pem'})));
+  f.respond({valid:false});
+  const revoked=await f.call('activate',publicSite);
+  assert.equal(revoked.body.code,'LICENSE_INVALID');
+  assert.equal(revoked.body.token,undefined);
+});
+
+test('public release returns wrong-product slot to Dodo and issues no token',async()=>{
+  const f=publicFixture();
+  f.params.providerProduct='pdt_other';
+  const rejected=await f.call('activate',publicSite);
+  assert.equal(rejected.body.code,'WRONG_PRODUCT');
+  assert.equal(rejected.body.token,undefined);
+  assert.deepEqual(f.calls,['/licenses/activate','/licenses/deactivate']);
 });
