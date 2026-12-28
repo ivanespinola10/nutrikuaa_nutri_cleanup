@@ -27,18 +27,36 @@ async function main(){
   console.log('OK Nutri: producto, servidor, firma y secreto local. Sin cambios en Firebase.');
   if(process.argv.length===2) return;
   stage='entrada de licencia piloto';
-  check(process.argv.length===3 && process.argv[2]==='--pilot' && !process.stdin.isTTY);
+  check(process.argv.length===3 && ['--pilot','--validate-only'].includes(process.argv[2]) && !process.stdin.isTTY);
   const key=readFileSync(0,'utf8').trim();
   check(/^[\x21-\x7e]{4,256}$/.test(key));
+  stage='Copiaste un identificador. Usa la clave de licencia de Nutri, no el ID.';
+  check(!/^(lic|lki|pdt|cus|pay|bus|sub)_/i.test(key));
+  stage='La clave parece estar oculta. Copia el valor completo desde Dodo.';
+  check(!/^\*+$/.test(key) && !key.includes('...'));
   async function post(action,fields,status){
-    const r=await fetch('https://live.dodopayments.com/licenses/'+action,{
+    let r;
+    try { r=await fetch('https://live.dodopayments.com/licenses/'+action,{
       method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({license_key:key,...fields})
-    });
-    check(r.status===status);
-    return action==='deactivate'?null:r.json();
+    }); } catch(e) {
+      stage+=e.name==='TimeoutError'?' (tiempo agotado)':' (error de conexion)';
+      throw e;
+    }
+    if(r.status!==status){
+      stage+=' (HTTP '+r.status+')';
+      throw Error();
+    }
+    if(action==='deactivate') return null;
+    try {return await r.json();} catch(e){stage+=' (respuesta no JSON)';throw e;}
   }
+  stage='consulta de validez Dodo LIVE. No se intento activar';
+  const probe=await post('validate',{},200);
+  if(probe?.valid===false) stage='Clave no valida en Dodo LIVE. No se intento activar';
+  check(probe?.valid===true);
+  console.log('OK Dodo LIVE: clave valida. Consulta sin activar ni verificar producto.');
+  if(process.argv[2]==='--validate-only') return;
   stage='activacion Dodo. Revisar instancias en Dodo antes de repetir';
   const a=await post('activate',{name:'Nutri-pilot-'+crypto.randomUUID()},201);
   check(typeof a?.id==='string' && a.id);
