@@ -93,7 +93,9 @@ class NutriLicenseConfig {
           !const bool.fromEnvironment('NUTRI_PRODUCTION') &&
           isSecureEndpoint(licenseServiceUrl);
     }
-    return (NutriBuildInfo.isProduction || localPilot) &&
+    final publicSite = NutriBuildInfo.isProduction &&
+        Uri.base.origin == 'https://nutri.nutrikuaa.com';
+    return (publicSite || localPilot) &&
         allowLiveEnvironment &&
         !NutriBuildInfo.previewRequested &&
         productId == liveProductId &&
