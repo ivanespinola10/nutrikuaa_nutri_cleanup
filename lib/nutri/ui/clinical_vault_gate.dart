@@ -1,3 +1,4 @@
+import '../config/app_build_info.dart';
 import 'package:flutter/material.dart';
 
 import '../data/app_settings_repository.dart';
@@ -267,7 +268,9 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
           benefit(Icons.person_outline, 'Sin registro ni suscripción obligatoria.'),
         ],
         const SizedBox(height: 18),
-        const Text('Demo gratuita · Usá solo datos ficticios.',
+        const Text(NutriBuildInfo.isProduction
+            ? 'Guardá un respaldo cifrado fuera de este dispositivo.'
+            : 'Demo gratuita · Usá solo datos ficticios.',
           style: TextStyle(color: green, fontWeight: FontWeight.w600)),
       ],
     );
