@@ -1,14 +1,22 @@
+import '../config/app_build_info.dart';
 class CommercialPolicy {
   CommercialPolicy._();
 
-  static const version = 'commercial-2026-12-rc4';
+  static const version = NutriBuildInfo.isProduction
+      ? 'commercial-1.0.0-v1' : 'commercial-2026-12-rc4';
+  static const _vaultNotice = NutriBuildInfo.isProduction
+      ? 'La base privada se cifra con tu contraseña local. Conservá un respaldo cifrado independiente y verificá que puedas restaurarlo.'
+      : 'Esta versión candidata solo admite datos ficticios.';
+  static const _purchaseNotice = NutriBuildInfo.isProduction
+      ? 'Comprá desde https://nutri.nutrikuaa.com y conservá tu clave en un lugar seguro.'
+      : 'La demo de prueba no admite compras.';
   static const title = 'Privacidad y condiciones de uso';
 
   static const privacy = '''Nutrikuaa Nutri — privacidad local
 
 Nutrikuaa Nutri está diseñado para trabajar principalmente en el dispositivo del profesional. Los datos de pacientes, evaluaciones, objetivos, alimentos propios, recetas y planes se almacenan localmente. La versión web no utiliza Firebase para almacenar ni sincronizar expedientes clínicos.
 
-El profesional es responsable de controlar el acceso a su equipo, mantener el sistema operativo y el navegador protegidos, realizar copias de seguridad cifradas y gestionar los archivos PDF o backups que decida compartir o exportar. Los nuevos backups exportados desde la aplicación se cifran con contraseña. Esta versión candidata incorpora una base privada cifrada y protegida por contraseña local. La integración aún debe superar las pruebas de seguridad: utiliza únicamente datos ficticios hasta la autorización de producción. La contraseña local y la de respaldo no se envían a Nutrikuaa y no pueden recuperarse. El catálogo público USDA no contiene datos clínicos y no necesita cifrado.
+El profesional es responsable de controlar el acceso a su equipo, mantener el sistema operativo y el navegador protegidos, realizar copias de seguridad cifradas y gestionar los archivos PDF o backups que decida compartir o exportar. Los nuevos backups exportados desde la aplicación se cifran con contraseña. $_vaultNotice La contraseña local y la de respaldo no se envían a Nutrikuaa y no pueden recuperarse. El catálogo público USDA no contiene datos clínicos y no necesita cifrado.
 
 El navegador puede negar la persistencia del almacenamiento. Borrar datos del sitio, cambiar de perfil o dispositivo, o perder la contraseña puede impedir recuperar los expedientes; conserva copias cifradas externas. Cierra la aplicación cuando termines de trabajar. El cifrado no protege contra un equipo comprometido ni contra el acceso a una sesión ya desbloqueada. Las bases locales de versiones anteriores pueden permanecer sin cifrar; no se migran ni eliminan automáticamente.
 
@@ -30,7 +38,7 @@ El profesional es responsable de verificar composición, alérgenos, porciones, 
 
 Licencia y precio
 
-La versión gratuita admite hasta tres pacientes activos y documentos con marca gratuita. Nutrikuaa Nutri Premium 1.0 permite pacientes activos ilimitados y personalizar los PDF. El precio base es USD 39,90 en un pago único, sin renovación automática. Revisá el importe final, los impuestos y la moneda en Dodo Payments antes de pagar. La demo de prueba no admite compras.
+La versión gratuita admite hasta tres pacientes activos y documentos con marca gratuita. Nutrikuaa Nutri Premium 1.0 permite pacientes activos ilimitados y personalizar los PDF. El precio base es USD 39,90 en un pago único, sin renovación automática. Revisá el importe final, los impuestos y la moneda en Dodo Payments antes de pagar. $_purchaseNotice
 
 Entrega y activación
 
