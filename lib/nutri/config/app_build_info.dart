@@ -1,10 +1,18 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 class NutriBuildInfo {
   NutriBuildInfo._();
 
   static const version = '1.0.0';
   static const stage = 'RC';
-  // Do not remove this gate until active clinical storage encryption is verified.
-  static const clinicalStorageEncrypted = false;
+  // Only the verified web vault supports releases. Authentication and OPFS
+  // checks still run on every open. Native, debug fixtures and pilots stay RC.
+  static const clinicalStorageEncrypted = kIsWeb &&
+      bool.fromEnvironment('NUTRI_VAULT_VERIFIED') &&
+      !bool.fromEnvironment('NUTRI_CLINICAL_QA_LOGS') &&
+      !bool.fromEnvironment('NUTRI_PREMIUM_PREVIEW') &&
+      !bool.fromEnvironment('NUTRI_LIVE_PILOT') &&
+      !bool.fromEnvironment('NUTRI_DODO_LOOPBACK_QA');
   static const isProduction = clinicalStorageEncrypted &&
       bool.fromEnvironment('NUTRI_PRODUCTION', defaultValue: false);
 
