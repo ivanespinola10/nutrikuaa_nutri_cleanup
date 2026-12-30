@@ -1,3 +1,4 @@
+import '../config/app_build_info.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -80,7 +81,9 @@ Future<int?> showNutriGuide(BuildContext context, int current) {
       title: Text(tr('Tu primera consulta', 'Your first consultation', 'Sua primeira consulta')),
       contentPadding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
       content: SizedBox(width: 490, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(tr('Usá datos ficticios. Elegí una sección para empezar.', 'Use fictional data. Choose a section to begin.', 'Use dados fictícios. Escolha uma seção para começar.')),
+        Text(NutriBuildInfo.isProduction
+            ? tr('Elegí una sección para empezar.', 'Choose a section to begin.', 'Escolha uma seção para começar.')
+            : tr('Usá datos ficticios. Elegí una sección para empezar.', 'Use fictional data. Choose a section to begin.', 'Use dados fictícios. Escolha uma seção para começar.')),
         for (final step in steps)
           ListTile(
             leading: Icon(step.$2),
