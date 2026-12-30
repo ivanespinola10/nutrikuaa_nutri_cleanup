@@ -344,9 +344,9 @@ async function verifyPersistedCiphertext(page) {
     await enterText(restoredPage, 'Nombre', 'QA_CUATRO');
     await enterText(restoredPage, 'Apellido', syntheticLastName);
     await restoredPage.getByRole('button', {name: 'Crear paciente', exact: true}).click();
-    await restoredPage.getByText('Gratis permite hasta 3 pacientes activos', {exact: false})
+    await restoredPage.getByText('Ya tenés 3 pacientes activos', {exact: false})
       .first().waitFor({timeout: 15000});
-    await restoredPage.getByRole('button', {name: 'Entendido', exact: true}).click();
+    await restoredPage.getByRole('button', {name: 'Volver a la ficha', exact: true}).click();
     await restoredPage.close();
     const verify = await recoveryContext.newPage();
     activePage = verify;
