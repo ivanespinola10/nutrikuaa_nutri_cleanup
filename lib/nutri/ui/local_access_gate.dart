@@ -116,6 +116,7 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
       return;
     }
 
+    if (!await _confirmPolicy() || !mounted) return;
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened && mounted) {
       _message('No se pudo abrir el checkout.');
@@ -141,6 +142,7 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
         content: TextField(
           controller: controller,
           autofocus: true,
+          obscureText: true,
           autocorrect: false,
           enableSuggestions: false,
           decoration: const InputDecoration(
@@ -276,7 +278,7 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
                       FilledButton.icon(
                         onPressed: _licensingBusy ? null : () => _acceptAndOpen(),
                         icon: const Icon(Icons.arrow_forward),
-                        label: Text(NutriBuildInfo.premiumPreview ? 'Probar Premium' : 'Empezar gratis'),
+                        label: Text(NutriBuildInfo.premiumPreview ? 'Probar Premium' : (_access.isPremium ? 'Continuar con Premium' : 'Empezar gratis')),
                       ),
                       const SizedBox(height: 10),
                       if (!NutriBuildInfo.premiumPreview &&
