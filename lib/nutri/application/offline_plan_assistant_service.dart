@@ -7,11 +7,13 @@ typedef OfflineFoodSearch = Future<FoodSearchResults> Function(String query);
 
 class OfflinePlanAssistantRequest {
   final String prompt;
+  final int variation;
   final double? targetKcal;
   final double? targetProteinGrams;
 
   const OfflinePlanAssistantRequest({
     required this.prompt,
+    this.variation = 0,
     this.targetKcal,
     this.targetProteinGrams,
   });
@@ -159,6 +161,7 @@ class OfflinePlanAssistantService {
           preferences,
           usedFoods,
           cachedSearch,
+          request.variation,
         );
         if (food == null) continue;
         usedFoods.add(_foodIdentity(food));
@@ -216,18 +219,69 @@ class OfflinePlanAssistantService {
     );
   }
 
+  /// Replace just one preview meal. Other quantities must stay untouched.
+  Future<OfflinePlanDraft?> varyMeal(
+    OfflinePlanAssistantRequest request,
+    OfflinePlanDraft draft,
+    String mealName,
+  ) async {
+    final preferences = _preferencesFrom(_normalize(request.prompt));
+    final template = _templates(preferences).firstWhere((t) => t.name == mealName);
+    final original = draft.meals.firstWhere((m) => m.name == mealName);
+    if (original.items.length != template.slots.length) return null;
+    final used = draft.meals.expand((m) => m.items)
+        .map((item) => _foodIdentity(item.food)).toSet();
+    final items = <OfflinePlanDraftItem>[];
+    var changed = false;
+    for (var i = 0; i < template.slots.length; i++) {
+      final slot = template.slots[i];
+      final food = await _findFood(slot, preferences, used, _search, request.variation);
+      if (food == null) {
+        items.add(original.items[i]);
+      } else {
+        changed = true;
+        used.add(_foodIdentity(food));
+        items.add(OfflinePlanDraftItem(food: food, grams: slot.grams));
+      }
+    }
+    if (!changed) return null;
+    return OfflinePlanDraft(
+      title: draft.title,
+      rationale: draft.rationale,
+      targetKcal: draft.targetKcal,
+      targetProteinGrams: draft.targetProteinGrams,
+      usedFallbackEnergyTarget: draft.usedFallbackEnergyTarget,
+      meals: [
+        for (final meal in draft.meals)
+          if (meal.name == mealName)
+            OfflinePlanDraftMeal(name: mealName, items: items)
+          else
+            meal,
+      ],
+    );
+  }
+
   Future<Food?> _findFood(
     _FoodSlot slot,
     _Preferences preferences,
     Set<String> usedFoods,
     Future<FoodSearchResults> Function(String query) search,
+    int variation,
   ) async {
-    for (final query in slot.queries) {
+    final offset = variation % slot.queries.length;
+    for (final query in [...slot.queries.skip(offset), ...slot.queries.take(offset)]) {
       final results = await search(query);
       final candidates = [...results.professional, ...results.official];
       for (final food in candidates) {
         if (usedFoods.contains(_foodIdentity(food))) continue;
         if (!_assistantSuitable(food)) continue;
+        final name = _normalize(food.name);
+        if ((query == 'rice' || RegExp(r'\b(rice|arroz)\b').hasMatch(name)) && !RegExp(r'\b(cooked|cocido|cozido)\b').hasMatch(name)
+            && name != 'rice') continue;
+        if (query == 'egg' &&
+            !RegExp(r'^(eggs?|huevos?|ovos?)(,? (whole|enteros?|inteiros?))?(,? (cooked|cocido|cozido|hard.boiled|hervido|fresh|fresco))*$').hasMatch(name)) {
+          continue;
+        }
         if (!_acceptable(food, preferences)) continue;
         if (!_fitsRole(food, slot.role)) continue;
         return food;
@@ -257,6 +311,11 @@ class OfflinePlanAssistantService {
   static bool _assistantSuitable(Food food) {
     final name = _normalize(food.name);
     const excluded = [
+      'flour', 'harina', 'farinha', 'powder', 'en polvo', 'em po',
+      'dehydrat', 'deshidrat', 'desidrat', 'dried', 'yolk', 'yema', 'gema',
+      'egg white', 'egg, white', 'clara de', 'egg substitute', 'albumin',
+      'concentrate', 'concentrado', 'isolate', 'aislado',
+      'uncooked', 'raw rice', 'arroz crudo', 'arroz cru',
       'fast food',
       'restaurant',
       'with hot sauce',
@@ -418,7 +477,7 @@ class OfflinePlanAssistantService {
         : const ['chicken', 'fish', 'egg', 'beans'];
 
     final snack = p.lactoseFree || p.vegan
-        ? const ['banana', 'apple', 'peanut', 'almond']
+        ? const ['banana', 'apple', 'orange', 'pear']
         : const ['yogurt', 'banana', 'apple', 'milk'];
 
     return [
@@ -526,7 +585,7 @@ class OfflinePlanAssistantService {
                   final grams = (item.grams * factorFor(item))
                       .clamp(25.0, 450.0)
                       .toDouble();
-                  return item.copyWith(grams: grams.roundToDouble());
+                  return item.copyWith(grams: (grams / 5).round() * 5.0);
                 })
                 .toList(growable: false),
           ),

@@ -9,6 +9,39 @@ class PatientRepository {
 
   Future<int> create(Patient patient) => database.createPatient(patient);
 
+  Future<List<Patient>> importSnapshot() async {
+    final db = await database.database;
+    return (await db.query('patients', orderBy: 'id')).map(_fromMap).toList();
+  }
+
+  Future<void> importPatients(List<Patient> snapshot, List<Patient> additions,
+      {required int? activeLimit}) async {
+    final db = await database.database;
+    await db.transaction((txn) async {
+      final current = await txn.query('patients', orderBy: 'id',
+          columns: ['id', 'first_name', 'last_name', 'is_active']);
+      if (current.length != snapshot.length || additions.isEmpty) {
+        throw StateError('Stale preview');
+      }
+      for (var i = 0; i < current.length; i++) {
+        final row = current[i], old = snapshot[i];
+        if (row['id'] != old.id || row['first_name'] != old.firstName ||
+            row['last_name'] != old.lastName) {
+          throw StateError('Stale preview');
+        }
+      }
+      final active = current.where((r) => r['is_active'] == 1).length;
+      if (activeLimit != null && active + additions.length > activeLimit) {
+        throw StateError('Patient limit');
+      }
+      final batch = txn.batch();
+      for (final patient in additions) {
+        batch.insert('patients', NutriDatabase.patientValues(patient));
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
   Future<Patient?> getById(int id) async {
     final db = await database.database;
     final rows = await db.query(
@@ -25,7 +58,7 @@ class PatientRepository {
   Future<List<Patient>> search(
     String query, {
     bool activeOnly = true,
-    int limit = 100,
+    int? limit,
   }) async {
     final db = await database.database;
     final trimmed = query.trim();

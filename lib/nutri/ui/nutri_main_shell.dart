@@ -360,6 +360,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                         onFoodCatalogModeChanged: _changeFoodCatalogMode,
                       ),
                       SettingsWorkspacePage(
+                        showBackupsFirst: widget.initialIndex == 5,
                         onSignOut: widget.onSignOut,
                         onDataRestored: _handleDataRestored,
                         onSettingsChanged: _handleSettingsChanged,
@@ -415,6 +416,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                 onFoodCatalogModeChanged: _changeFoodCatalogMode,
               ),
               SettingsWorkspacePage(
+                showBackupsFirst: widget.initialIndex == 5,
                 onSignOut: widget.onSignOut,
                 onDataRestored: _handleDataRestored,
                 onSettingsChanged: _handleSettingsChanged,
@@ -431,7 +433,8 @@ class _NutriMainShellState extends State<NutriMainShell> {
               NavigationDestination(
                 icon: const Icon(Icons.calendar_view_week_outlined),
                 selectedIcon: const Icon(Icons.calendar_view_week),
-                label: NutriI18n.t('Planificador'),
+                label: constraints.maxWidth < 480 ? 'Plan' : NutriI18n.t('Planificador'),
+                tooltip: NutriI18n.t('Planificador'),
               ),
               NavigationDestination(
                 icon: const Icon(Icons.people_outline),
@@ -446,7 +449,8 @@ class _NutriMainShellState extends State<NutriMainShell> {
               NavigationDestination(
                 icon: const Icon(Icons.picture_as_pdf_outlined),
                 selectedIcon: const Icon(Icons.picture_as_pdf),
-                label: NutriI18n.t('Documentos'),
+                label: 'PDF',
+                tooltip: NutriI18n.t('Documentos'),
               ),
               NavigationDestination(
                 icon: const Icon(Icons.more_horiz_outlined),

@@ -11,6 +11,8 @@ class PatientDocumentText {
   ];
 
   static const Map<String, String> _spanishOfficialNames = {
+    'milk, lowfat, fluid, 1% milkfat, with added vitamin a and vitamin d':
+        'Leche parcialmente descremada (1 % de grasa) con vitaminas A y D',
     'oats, puffed': 'Avena inflada',
     'avocado, hass, peeled, raw': 'Palta Hass cruda, pelada',
     'cassava, raw': 'Mandioca cruda',

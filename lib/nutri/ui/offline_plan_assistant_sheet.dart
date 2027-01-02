@@ -8,6 +8,7 @@ import '../localization/nutri_i18n.dart';
 
 class OfflinePlanAssistantSheet extends StatefulWidget {
   final String dayLabel;
+  final int dayIndex;
   final double? targetKcal;
   final double? targetProteinGrams;
   final double? targetCarbohydrateGrams;
@@ -19,6 +20,7 @@ class OfflinePlanAssistantSheet extends StatefulWidget {
   const OfflinePlanAssistantSheet({
     super.key,
     required this.dayLabel,
+    this.dayIndex = 0,
     required this.onApply,
     this.targetKcal,
     this.targetProteinGrams,
@@ -41,6 +43,7 @@ class _OfflinePlanAssistantSheetState extends State<OfflinePlanAssistantSheet> {
     text: '5 comidas, práctico y variado',
   );
 
+  int _generation = 0;
   OfflinePlanDraft? _draft;
   OfflinePlanValidationReport? _validation;
   String? _error;
@@ -85,25 +88,33 @@ class _OfflinePlanAssistantSheetState extends State<OfflinePlanAssistantSheet> {
     );
   }
 
-  Future<void> _generate() async {
+  Future<void> _generate({String? mealName}) async {
     if (_generating || _applying) return;
     setState(() {
       _generating = true;
       _error = null;
-      _validation = null;
     });
 
     try {
-      final draft = await _assistant.generate(
-        OfflinePlanAssistantRequest(
+      final previous = _draft;
+      final request = OfflinePlanAssistantRequest(
           prompt: _prompt.text,
+          variation: widget.dayIndex + _generation,
           targetKcal: widget.targetKcal,
           targetProteinGrams: widget.targetProteinGrams,
-        ),
       );
+      final draft = mealName == null || previous == null
+          ? await _assistant.generate(request)
+          : await _assistant.varyMeal(request, previous, mealName);
+      if (!mounted || request.prompt != _prompt.text || _draft != previous) return;
+      if (draft == null) {
+        setState(() => _error = 'No encontramos otra combinación para esta comida. Conservamos el borrador.');
+        return;
+      }
       final validation = _validate(draft);
       if (mounted) {
         setState(() {
+          _generation++;
           _draft = draft;
           _validation = validation;
         });
@@ -117,7 +128,7 @@ class _OfflinePlanAssistantSheetState extends State<OfflinePlanAssistantSheet> {
 
   Future<void> _apply() async {
     final draft = _draft;
-    if (draft == null || _applying || _generating) return;
+    if (draft == null || _applying || _generating || _validation?.canApply != true) return;
 
     final freshValidation = _validate(draft);
     if (!freshValidation.canApply) {
@@ -369,12 +380,12 @@ class _OfflinePlanAssistantSheetState extends State<OfflinePlanAssistantSheet> {
                       child: Text(
                         validation?.hasBlockingIssues == true
                             ? 'El validador bloqueó este borrador. Corrige el pedido y vuelve a generarlo.'
-                            : 'Al aplicar se reemplazarán las 5 comidas del día seleccionado. El profesional conserva la decisión final.',
+                            : 'Revisá las cantidades. Al aplicar se reemplazan las comidas incluidas en este borrador.',
                       ),
                     ),
                     const SizedBox(width: 12),
                     FilledButton.icon(
-                      onPressed: _applying || validation?.canApply != true
+                      onPressed: _applying || _generating || validation?.canApply != true
                           ? null
                           : _apply,
                       icon: _applying
@@ -518,6 +529,13 @@ class _OfflinePlanAssistantSheetState extends State<OfflinePlanAssistantSheet> {
                 ),
                 subtitle: Text('${meal.items.length} alimento(s)'),
                 children: [
+                  TextButton.icon(
+                    onPressed: _generating || _applying
+                        ? null
+                        : () => _generate(mealName: meal.name),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Variar solo esta comida'),
+                  ),
                   for (final item in meal.items)
                     ListTile(
                       dense: true,
@@ -540,7 +558,7 @@ class _OfflinePlanAssistantSheetState extends State<OfflinePlanAssistantSheet> {
               ),
             const Divider(),
             const Text(
-              'RC 1.0: el generador y el validador son capas locales separadas. '
+              'Revisá las porciones, la preparación y las restricciones del paciente. '
               'La validación automática detecta incompatibilidades y desvíos evidentes, '
               'pero no diagnostica ni sustituye el criterio del nutricionista.',
               style: TextStyle(fontSize: 12),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'license_settings_card.dart';
+import 'patient_import_dialog.dart';
 import '../licensing/nutri_license_config.dart';
 import '../localization/nutri_i18n.dart';
 
@@ -377,6 +378,25 @@ class _PatientWorkspacePageState extends State<PatientWorkspacePage> {
     if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return null;
     final parsed = DateTime.tryParse(value);
     return parsed != null && _date(parsed) == value ? parsed : null;
+  }
+
+  Future<void> _importPatients() async {
+    final count = await showDialog<int>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PatientImportDialog(repository: _patients,
+        activeLimit: () => widget.access.maxActivePatients),
+    );
+    if (!mounted || count == null) return;
+    try {
+      final list = await _patients.search('', activeOnly: false);
+      if (!mounted) return;
+      setState(() => _patientList = list);
+    } catch (_) {
+      _message('Se guardaron $count fichas. Volvé a abrir Pacientes para verlas.');
+      return;
+    }
+    _message('Pacientes importados: $count');
   }
 
   Future<void> _savePatient() async {
@@ -804,8 +824,13 @@ class _PatientWorkspacePageState extends State<PatientWorkspacePage> {
           NutriI18n.t('Pacientes'),
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
-        actions: const [
-          Padding(
+        actions: [
+          TextButton.icon(
+            onPressed: _busy || _loading ? null : _importPatients,
+            icon: const Icon(Icons.upload_file),
+            label: const Text('Importar'),
+          ),
+          const Padding(
             padding: EdgeInsets.only(right: 18),
             child: Center(child: Text(NutriBuildInfo.displayLabel)),
           ),
