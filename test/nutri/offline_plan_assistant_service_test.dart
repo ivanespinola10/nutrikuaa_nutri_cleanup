@@ -94,6 +94,28 @@ void main() {
     }
   });
 
+  test('varying a meal keeps the rest of the draft intact', () async {
+    final service = OfflinePlanAssistantService(search: search);
+    const request = OfflinePlanAssistantRequest(prompt: 'práctico');
+    final original = await service.generate(request);
+    final next = await service.varyMeal(request, original, 'Almuerzo');
+    expect(next, isNotNull);
+    final meals = next!.meals;
+    expect(meals.length, original.meals.length);
+    for (var i = 0; i < meals.length; i++) {
+      if (meals[i].name == 'Almuerzo') {
+        expect(meals[i].items.first.food.name, 'Fish fillet');
+        expect(original.meals[i].items.first.food.name, 'Chicken breast');
+      } else {
+        expect(meals[i], same(original.meals[i]));
+      }
+    }
+    final noChoices = OfflinePlanAssistantService(
+      search: (_) async => FoodSearchResults(professional: const [], official: const []),
+    );
+    expect(await noChoices.varyMeal(request, original, 'Almuerzo'), isNull);
+  });
+
   test('creates a local draft with five meal slots when foods exist', () async {
     final service = OfflinePlanAssistantService(search: search);
     final draft = await service.generate(

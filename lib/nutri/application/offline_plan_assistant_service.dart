@@ -219,6 +219,48 @@ class OfflinePlanAssistantService {
     );
   }
 
+  /// Replace just one preview meal. Other quantities must stay untouched.
+  Future<OfflinePlanDraft?> varyMeal(
+    OfflinePlanAssistantRequest request,
+    OfflinePlanDraft draft,
+    String mealName,
+  ) async {
+    final preferences = _preferencesFrom(_normalize(request.prompt));
+    final template = _templates(preferences).firstWhere((t) => t.name == mealName);
+    final original = draft.meals.firstWhere((m) => m.name == mealName);
+    if (original.items.length != template.slots.length) return null;
+    final used = draft.meals.expand((m) => m.items)
+        .map((item) => _foodIdentity(item.food)).toSet();
+    final items = <OfflinePlanDraftItem>[];
+    var changed = false;
+    for (var i = 0; i < template.slots.length; i++) {
+      final slot = template.slots[i];
+      final food = await _findFood(slot, preferences, used, _search, request.variation);
+      if (food == null) {
+        items.add(original.items[i]);
+      } else {
+        changed = true;
+        used.add(_foodIdentity(food));
+        items.add(OfflinePlanDraftItem(food: food, grams: slot.grams));
+      }
+    }
+    if (!changed) return null;
+    return OfflinePlanDraft(
+      title: draft.title,
+      rationale: draft.rationale,
+      targetKcal: draft.targetKcal,
+      targetProteinGrams: draft.targetProteinGrams,
+      usedFallbackEnergyTarget: draft.usedFallbackEnergyTarget,
+      meals: [
+        for (final meal in draft.meals)
+          if (meal.name == mealName)
+            OfflinePlanDraftMeal(name: mealName, items: items)
+          else
+            meal,
+      ],
+    );
+  }
+
   Future<Food?> _findFood(
     _FoodSlot slot,
     _Preferences preferences,
@@ -234,10 +276,12 @@ class OfflinePlanAssistantService {
         if (usedFoods.contains(_foodIdentity(food))) continue;
         if (!_assistantSuitable(food)) continue;
         final name = _normalize(food.name);
-        if (query == 'rice' && !RegExp(r'\b(cooked|cocido|cozido)\b').hasMatch(name)
+        if ((query == 'rice' || RegExp(r'\b(rice|arroz)\b').hasMatch(name)) && !RegExp(r'\b(cooked|cocido|cozido)\b').hasMatch(name)
             && name != 'rice') continue;
         if (query == 'egg' &&
-            !RegExp(r'^(eggs?|huevos?|ovos?)(,? (whole|enteros?|inteiros?))?(,? (cooked|cocido|cozido|hard.boiled|hervido|fresh|fresco))*
+            !RegExp(r'^(eggs?|huevos?|ovos?)(,? (whole|enteros?|inteiros?))?(,? (cooked|cocido|cozido|hard.boiled|hervido|fresh|fresco))*$').hasMatch(name)) {
+          continue;
+        }
         if (!_acceptable(food, preferences)) continue;
         if (!_fitsRole(food, slot.role)) continue;
         return food;
@@ -271,7 +315,7 @@ class OfflinePlanAssistantService {
       'dehydrat', 'deshidrat', 'desidrat', 'dried', 'yolk', 'yema', 'gema',
       'egg white', 'egg, white', 'clara de', 'egg substitute', 'albumin',
       'concentrate', 'concentrado', 'isolate', 'aislado',
-      'rice, black, raw', 'uncooked', 'raw rice', 'arroz crudo', 'arroz cru',
+      'uncooked', 'raw rice', 'arroz crudo', 'arroz cru',
       'fast food',
       'restaurant',
       'with hot sauce',
@@ -542,394 +586,6 @@ class OfflinePlanAssistantService {
                       .clamp(25.0, 450.0)
                       .toDouble();
                   return item.copyWith(grams: (grams / 5).round() * 5.0);
-                })
-                .toList(growable: false),
-          ),
-        )
-        .toList(growable: false);
-  }
-
-  static NutritionTotals _totalsFor(List<OfflinePlanDraftMeal> meals) =>
-      NutritionCalculator.forPortions(
-        meals
-            .expand((meal) => meal.items)
-            .map((item) => FoodAmount(food: item.food, grams: item.grams)),
-      );
-
-  static _Preferences _preferencesFrom(String normalized) {
-    final vegan = normalized.contains('vegan');
-    final vegetarian = vegan || normalized.contains('vegetar');
-    final lactoseFree =
-        normalized.contains('sin lactosa') ||
-        normalized.contains('lactose free') ||
-        normalized.contains('sin leche') ||
-        normalized.contains('alergia leche') ||
-        normalized.contains('alergia a la leche');
-    final glutenFree =
-        normalized.contains('sin gluten') ||
-        normalized.contains('gluten free') ||
-        normalized.contains('celiac');
-    final eggFree =
-        normalized.contains('sin huevo') ||
-        normalized.contains('egg free') ||
-        normalized.contains('alergia huevo') ||
-        normalized.contains('alergia al huevo');
-    final nutFree =
-        normalized.contains('sin frutos secos') ||
-        normalized.contains('sin nueces') ||
-        normalized.contains('sin mani') ||
-        normalized.contains('nut free') ||
-        normalized.contains('alergia mani');
-
-    return _Preferences(
-      vegetarian: vegetarian,
-      vegan: vegan,
-      lactoseFree: lactoseFree,
-      glutenFree: glutenFree,
-      eggFree: eggFree,
-      nutFree: nutFree,
-      highProtein:
-          normalized.contains('alto en prote') ||
-          normalized.contains('high protein') ||
-          normalized.contains('mas prote'),
-      economical:
-          normalized.contains('econom') ||
-          normalized.contains('barato') ||
-          normalized.contains('budget'),
-    );
-  }
-
-  static double? _extractNumber(String text, RegExp pattern) {
-    final match = pattern.firstMatch(text);
-    return match == null ? null : double.tryParse(match.group(1)!);
-  }
-
-  static double? _positiveOrNull(double? value) =>
-      value != null && value.isFinite && value > 0 ? value : null;
-
-  static String _foodIdentity(Food food) => [
-    food.id?.toString() ?? '',
-    food.sourceName ?? '',
-    food.sourceFoodId ?? '',
-    _normalize(food.name),
-  ].join('|');
-
-  static bool _containsAny(String text, List<String> terms) =>
-      terms.any(text.contains);
-
-  static String _normalize(String value) => value
-      .trim()
-      .toLowerCase()
-      .replaceAll('á', 'a')
-      .replaceAll('é', 'e')
-      .replaceAll('í', 'i')
-      .replaceAll('ó', 'o')
-      .replaceAll('ú', 'u')
-      .replaceAll('ü', 'u')
-      .replaceAll('ñ', 'n');
-}
-).hasMatch(name)) {
-          continue;
-        }
-        if (!_acceptable(food, preferences)) continue;
-        if (!_fitsRole(food, slot.role)) continue;
-        return food;
-      }
-    }
-    return null;
-  }
-
-  static bool _fitsRole(Food food, _FoodRole role) {
-    final composition = NutritionCalculator.forFood(food, 100);
-    final kcal = composition.completeValue(NutrientCodes.energyKcal);
-    final protein = composition.completeValue(NutrientCodes.protein);
-    final carbs = composition.completeValue(NutrientCodes.carbohydrate);
-    final fat = composition.completeValue(NutrientCodes.fat);
-    if (kcal == null || kcal <= 0 || protein == null || carbs == null || fat == null) {
-      return false;
-    }
-
-    return switch (role) {
-      _FoodRole.protein => protein >= 5,
-      _FoodRole.carbohydrate => carbs >= 4 || kcal >= 70,
-      _FoodRole.produce => true,
-      _FoodRole.flexible => true,
-    };
-  }
-
-  static bool _assistantSuitable(Food food) {
-    final name = _normalize(food.name);
-    const excluded = [
-      'fast food',
-      'restaurant',
-      'with hot sauce',
-      'cereal bar',
-      'snack bar',
-      'potato chips',
-      'banana chips',
-      'burrito',
-      'pizza',
-      'hamburger',
-      'burger',
-      'sandwich',
-      'taco',
-      'nacho',
-      'parfait',
-      'flavored',
-      'prepared with',
-      'margarine',
-      'fat added',
-      'fried',
-      'breaded',
-      'battered',
-      'sweetened',
-      'candy',
-      'dessert',
-      'cookie',
-      'cake',
-      'ice cream',
-      'soft drink',
-      'soda',
-      'juice',
-    ];
-    return !excluded.any(name.contains);
-  }
-
-  static bool _acceptable(Food food, _Preferences preferences) {
-    final name = _normalize(food.name);
-    final allergens = food.allergens.map(_normalize).toSet();
-
-    if ((preferences.vegetarian || preferences.vegan) &&
-        _containsAny(name, const [
-          'chicken',
-          'pollo',
-          'beef',
-          'carne',
-          'pork',
-          'cerdo',
-          'ham',
-          'jamon',
-          'fish',
-          'pescado',
-          'tuna',
-          'atun',
-          'turkey',
-          'pavo',
-          'shrimp',
-          'camaron',
-        ])) {
-      return false;
-    }
-
-    if (preferences.vegan &&
-        (_containsAny(name, const [
-              'egg',
-              'huevo',
-              'milk',
-              'leche',
-              'yogurt',
-              'yoghurt',
-              'queso',
-              'cheese',
-              'butter',
-              'manteca',
-              'cream',
-              'crema',
-            ]) ||
-            allergens.contains('milk') ||
-            allergens.contains('egg'))) {
-      return false;
-    }
-
-    if (preferences.lactoseFree &&
-        (_containsAny(name, const [
-              'milk',
-              'leche',
-              'yogurt',
-              'yoghurt',
-              'cheese',
-              'queso',
-              'buttermilk',
-              'cream',
-              'crema',
-              'whey',
-            ]) ||
-            allergens.contains('milk'))) {
-      return false;
-    }
-
-    if (preferences.glutenFree &&
-        (_containsAny(name, const [
-              'wheat',
-              'trigo',
-              'bread',
-              'pan',
-              'barley',
-              'cebada',
-              'rye',
-              'centeno',
-              'pasta',
-              'oat',
-              'avena',
-            ]) ||
-            allergens.contains('gluten'))) {
-      return false;
-    }
-
-    if (preferences.eggFree &&
-        (_containsAny(name, const ['egg', 'huevo']) ||
-            allergens.contains('egg'))) {
-      return false;
-    }
-
-    if (preferences.nutFree &&
-        (_containsAny(name, const [
-              'almond',
-              'almendra',
-              'peanut',
-              'mani',
-              'cacahuete',
-              'walnut',
-              'nuez',
-              'cashew',
-              'anacardo',
-              'pistachio',
-              'pistacho',
-              'hazelnut',
-            ]) ||
-            allergens.contains('tree_nuts') ||
-            allergens.contains('peanut'))) {
-      return false;
-    }
-
-    return true;
-  }
-
-  static List<_MealTemplate> _templates(_Preferences p) {
-    final breakfastProtein = p.vegan
-        ? const ['soy', 'beans', 'tofu']
-        : p.vegetarian
-        ? const ['egg', 'yogurt', 'beans']
-        : const ['egg', 'yogurt', 'milk'];
-
-    final mainProtein = p.vegan
-        ? const ['beans', 'lentil', 'soy', 'tofu']
-        : p.vegetarian
-        ? const ['egg', 'beans', 'lentil', 'yogurt']
-        : p.economical
-        ? const ['egg', 'beans', 'chicken', 'fish']
-        : const ['chicken', 'fish', 'egg', 'beans'];
-
-    final snack = p.lactoseFree || p.vegan
-        ? const ['banana', 'apple', 'peanut', 'almond']
-        : const ['yogurt', 'banana', 'apple', 'milk'];
-
-    return [
-      _MealTemplate('Desayuno', [
-        _FoodSlot(
-          queries: breakfastProtein,
-          grams: p.highProtein ? 130 : 100,
-          role: _FoodRole.protein,
-        ),
-        _FoodSlot(
-          queries: p.glutenFree
-              ? const ['rice', 'corn', 'potato']
-              : const ['oat', 'bread', 'rice'],
-          grams: 60,
-          role: _FoodRole.carbohydrate,
-        ),
-        const _FoodSlot(
-          queries: ['banana', 'apple'],
-          grams: 120,
-          role: _FoodRole.produce,
-        ),
-      ]),
-      _MealTemplate('Media mañana', [
-        _FoodSlot(queries: snack, grams: 140, role: _FoodRole.flexible),
-      ]),
-      _MealTemplate('Almuerzo', [
-        _FoodSlot(
-          queries: mainProtein,
-          grams: p.highProtein ? 190 : 160,
-          role: _FoodRole.protein,
-        ),
-        const _FoodSlot(
-          queries: ['rice', 'potato', 'beans', 'corn'],
-          grams: 180,
-          role: _FoodRole.carbohydrate,
-        ),
-        const _FoodSlot(
-          queries: ['carrot', 'broccoli', 'tomato', 'spinach'],
-          grams: 140,
-          role: _FoodRole.produce,
-        ),
-      ]),
-      _MealTemplate('Merienda', [
-        _FoodSlot(
-          queries: snack.reversed.toList(),
-          grams: 140,
-          role: _FoodRole.flexible,
-        ),
-      ]),
-      _MealTemplate('Cena', [
-        _FoodSlot(
-          queries: mainProtein.reversed.toList(),
-          grams: p.highProtein ? 180 : 150,
-          role: _FoodRole.protein,
-        ),
-        const _FoodSlot(
-          queries: ['potato', 'rice', 'beans', 'corn'],
-          grams: 160,
-          role: _FoodRole.carbohydrate,
-        ),
-        const _FoodSlot(
-          queries: ['broccoli', 'carrot', 'tomato', 'spinach'],
-          grams: 140,
-          role: _FoodRole.produce,
-        ),
-      ]),
-    ];
-  }
-
-  static List<OfflinePlanDraftMeal> _scaleToEnergy(
-    List<OfflinePlanDraftMeal> meals,
-    double targetKcal,
-  ) {
-    final current = _totalsFor(meals).completeValue(NutrientCodes.energyKcal);
-    if (current == null || current <= 0 || targetKcal <= 0) return meals;
-    final factor = (targetKcal / current).clamp(0.65, 1.65).toDouble();
-    return _scale(meals, (item) => factor);
-  }
-
-  static List<OfflinePlanDraftMeal> _boostProtein(
-    List<OfflinePlanDraftMeal> meals,
-    double targetProtein,
-  ) {
-    final current = _totalsFor(meals).completeValue(NutrientCodes.protein);
-    if (current == null || current <= 0 || current >= targetProtein * 0.90) return meals;
-    final factor = (targetProtein / current).clamp(1.0, 1.35).toDouble();
-
-    return _scale(meals, (item) {
-      final density =
-          item.food.nutrient(NutrientCodes.protein)?.valuePer100g ?? 0;
-      return density >= 8 ? factor : 1.0;
-    });
-  }
-
-  static List<OfflinePlanDraftMeal> _scale(
-    List<OfflinePlanDraftMeal> meals,
-    double Function(OfflinePlanDraftItem item) factorFor,
-  ) {
-    return meals
-        .map(
-          (meal) => OfflinePlanDraftMeal(
-            name: meal.name,
-            items: meal.items
-                .map((item) {
-                  final grams = (item.grams * factorFor(item))
-                      .clamp(25.0, 450.0)
-                      .toDouble();
-                  return item.copyWith(grams: grams.roundToDouble());
                 })
                 .toList(growable: false),
           ),

@@ -44,6 +44,12 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
 
   String _t(String value) => NutriI18n.t(value);
 
+  String _copyText(String es, String pt, String en) => switch (NutriI18n.languageCode) {
+    'en' => en,
+    'pt' => pt,
+    _ => es,
+  };
+
   @override
   void initState() {
     super.initState();
@@ -113,7 +119,7 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(_t('Cifrar backup con contraseña')),
+          title: Text(_copyText('Protegé tu copia', 'Proteja sua cópia', 'Protect your backup')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -122,7 +128,7 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
                 obscureText: obscure,
                 autofocus: true,
                 decoration: InputDecoration(
-                  labelText: _t('Contraseña del backup'),
+                  labelText: _copyText('Contraseña de la copia', 'Senha da cópia', 'Backup password'),
                   helperText: _t(
                     'La contraseña debe tener al menos 8 caracteres.',
                   ),
@@ -186,11 +192,11 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(_t('Restaurar backup')),
+          title: Text(_copyText('Restaurar copia', 'Restaurar cópia', 'Restore backup')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(_t('Este backup está cifrado. Ingresa la contraseña.')),
+              Text(_copyText('Usá la contraseña que elegiste al guardar esta copia.', 'Use a senha escolhida ao salvar a cópia.', 'Use the password you chose when saving this backup.')),
               const SizedBox(height: 12),
               TextField(
                 controller: password,
@@ -202,7 +208,7 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
                   }
                 },
                 decoration: InputDecoration(
-                  labelText: _t('Contraseña del backup'),
+                  labelText: _copyText('Contraseña de la copia', 'Senha da cópia', 'Backup password'),
                   suffixIcon: IconButton(
                     onPressed: () => setDialogState(() => obscure = !obscure),
                     icon: Icon(
@@ -254,7 +260,7 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
 
       await saveNutrikuaaBackup(bytes, suggestedName: fileName);
       await BackupReminder.refresh(exported: true);
-      if (mounted) _message(_t('Backup generado. Verificá que el archivo se haya guardado.'));
+      if (mounted) _message(_copyText('Copia creada. Verificá que el archivo se haya guardado.', 'Cópia criada. Confira se o arquivo foi salvo.', 'Backup created. Check that the file was saved.'));
     }, failureMessage: _t('No se pudo generar el respaldo cifrado.'));
   }
 
@@ -293,7 +299,7 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(_t('Restaurar backup')),
+          title: Text(_copyText('Restaurar copia', 'Restaurar cópia', 'Restore backup')),
           content: Text(_restoreSummary(summary)),
           actions: [
             TextButton(
@@ -373,7 +379,7 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
       return 'Backup restaurado: ${restored.patientCount} paciente(s), '
           '${restored.planCount} plano(s).';
     }
-    return 'Backup restaurado: ${restored.patientCount} paciente(s), '
+    return 'Copia restaurada: ${restored.patientCount} paciente(s), '
         '${restored.planCount} plan(es).';
   }
 
@@ -560,11 +566,6 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
   }
 
   Widget _backupCard() {
-    String copy(String es, String pt, String en) => switch (NutriI18n.languageCode) {
-      'en' => en,
-      'pt' => pt,
-      _ => es,
-    };
 
     return Card(
       child: Padding(
@@ -573,20 +574,20 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              copy('Mis copias de seguridad', 'Minhas cópias de segurança', 'My backups'),
+              _copyText('Mis copias de seguridad', 'Minhas cópias de segurança', 'My backups'),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 4),
-            Text(copy(
+            Text(_copyText(
               'Tus datos se guardan acá. Guardá una copia cifrada fuera del equipo y conservá su contraseña por separado. Nutri no puede recuperarla.',
               'Os dados ficam aqui. Guarde uma cópia criptografada fora do dispositivo e a senha separadamente. O Nutri não pode recuperá-la.',
               'Your data stays here. Keep an encrypted backup off this device and its password separately. Nutri cannot recover it.',
             )),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
-              title: Text(copy('¿Cómo cambio de equipo?', 'Como trocar de dispositivo?', 'How do I switch devices?')),
+              title: Text(_copyText('¿Cómo cambio de equipo?', 'Como trocar de dispositivo?', 'How do I switch devices?')),
               children: [
-                Text(copy(
+                Text(_copyText(
                   '1. Guardá tu copia .nutrikuaa y pasala al otro equipo.\n'
                   '2. Abrí Nutri allí. Si la copia tiene más de 3 pacientes activos, activá Premium antes de restaurar.\n'
                   '3. En Configuración, elegí Restaurar copia e ingresá la contraseña de la copia. Verificá tus pacientes y planes antes de borrar el original.\n\n'
@@ -604,12 +605,12 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
                 FilledButton.icon(
                   onPressed: _busy ? null : _exportBackup,
                   icon: const Icon(Icons.lock_outline),
-                  label: Text(copy('Guardar copia', 'Salvar cópia', 'Save backup')),
+                  label: Text(_copyText('Guardar copia', 'Salvar cópia', 'Save backup')),
                 ),
                 OutlinedButton.icon(
                   onPressed: _busy ? null : _restoreBackup,
                   icon: const Icon(Icons.restore_outlined),
-                  label: Text(copy('Restaurar copia', 'Restaurar cópia', 'Restore backup')),
+                  label: Text(_copyText('Restaurar copia', 'Restaurar cópia', 'Restore backup')),
                 ),
               ],
             ),

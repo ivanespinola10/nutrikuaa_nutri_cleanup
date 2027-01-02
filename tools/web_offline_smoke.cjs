@@ -93,7 +93,7 @@ async function createPatient(page, firstName, lastName) {
 async function downloadEncryptedBackup(page) {
   await openSettings(page);
   await page.getByRole('button', {name: 'Guardar copia', exact: true}).click();
-  await enterPassword(page, 'Contraseña del backup', backupPassword);
+  await enterPassword(page, 'Contraseña de la copia', backupPassword);
   await enterPassword(page, 'Confirmar contraseña', backupPassword);
   const [download] = await Promise.all([
     page.waitForEvent('download', {timeout: 90000}),
@@ -141,7 +141,7 @@ async function chooseEncryptedBackup(page, backup, value) {
     page.getByRole('button', {name: 'Restaurar copia', exact: true}).click(),
   ]);
   await chooser.setFiles({name: backup.name, mimeType: 'application/octet-stream', buffer: backup.bytes});
-  await enterPassword(page, 'Contraseña del backup', value);
+  await enterPassword(page, 'Contraseña de la copia', value);
   await page.getByRole('button', {name: 'Desbloquear', exact: true}).click();
 }
 async function verifyPersistedCiphertext(page) {
@@ -321,7 +321,7 @@ async function verifyPersistedCiphertext(page) {
     // Flutter may expose the same snackbar content in the semantic tree
     // and in its aria-live announcement. Subsequent assertions verify the
     // restored patient, absence of the sentinel, and encrypted restart.
-    await recoveryPage.getByText('Backup restaurado: 1 paciente(s), 0 plan(es).', {exact: true})
+    await recoveryPage.getByText('Copia restaurada: 1 paciente(s), 0 plan(es).', {exact: true})
       .first().waitFor({timeout: 60000});
     await openPatients(recoveryPage);
     await recoveryPage.getByText(syntheticPatient, {exact: false}).first().waitFor({timeout: 45000});
