@@ -254,7 +254,7 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Planificá y guardá tus consultas en este dispositivo',
+                        'Volvé a abrir Nutri en este mismo navegador para encontrar tus pacientes. Si cambiás de equipo, llevá una copia de seguridad.',
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyLarge,
                       ),
@@ -306,10 +306,10 @@ class _LocalAccessGateState extends State<LocalAccessGate> {
                         const SizedBox(height: 10),
                       ],
                       TextButton.icon(
-                        onPressed: () =>
+                        onPressed: _licensingBusy ? null : () =>
                             _acceptAndOpen(initialWorkspaceIndex: 5),
                         icon: const Icon(Icons.restore_outlined),
-                        label: const Text('Importar respaldo existente'),
+                        label: const Text('Ya tengo una copia de Nutri'),
                       ),
                       const SizedBox(height: 16),
                       Wrap(

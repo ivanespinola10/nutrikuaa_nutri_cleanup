@@ -13,6 +13,7 @@ import 'license_settings_card.dart';
 class SettingsWorkspacePage extends StatefulWidget {
   final Future<void> Function()? onSignOut;
   final VoidCallback onDataRestored;
+  final bool showBackupsFirst;
   final VoidCallback onSettingsChanged;
   final CommercialAccess access;
   final ValueChanged<CommercialAccess>? onAccessChanged;
@@ -21,6 +22,7 @@ class SettingsWorkspacePage extends StatefulWidget {
     super.key,
     this.onSignOut,
     required this.onDataRestored,
+    this.showBackupsFirst = false,
     required this.onSettingsChanged,
     this.access = const CommercialAccess.free(),
     this.onAccessChanged,
@@ -446,14 +448,20 @@ class _SettingsWorkspacePageState extends State<SettingsWorkspacePage> {
                             onPressed: _busy ? null : widget.onSignOut,
                           ),
                         ),
+                      if (widget.showBackupsFirst) ...[
+                        _backupCard(),
+                        const SizedBox(height: 14),
+                      ],
                       LicenseSettingsCard(
                         access: widget.access,
                         onAccessChanged: widget.onAccessChanged,
                       ),
                       const SizedBox(height: 14),
                       _regionalCard(),
-                      const SizedBox(height: 14),
-                      _backupCard(),
+                      if (!widget.showBackupsFirst) ...[
+                        const SizedBox(height: 14),
+                        _backupCard(),
+                      ],
                       if (_error != null) ...[
                         const SizedBox(height: 12),
                         Semantics(

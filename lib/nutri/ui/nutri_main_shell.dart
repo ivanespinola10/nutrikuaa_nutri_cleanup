@@ -360,6 +360,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                         onFoodCatalogModeChanged: _changeFoodCatalogMode,
                       ),
                       SettingsWorkspacePage(
+                        showBackupsFirst: widget.initialIndex == 5,
                         onSignOut: widget.onSignOut,
                         onDataRestored: _handleDataRestored,
                         onSettingsChanged: _handleSettingsChanged,
@@ -415,6 +416,7 @@ class _NutriMainShellState extends State<NutriMainShell> {
                 onFoodCatalogModeChanged: _changeFoodCatalogMode,
               ),
               SettingsWorkspacePage(
+                showBackupsFirst: widget.initialIndex == 5,
                 onSignOut: widget.onSignOut,
                 onDataRestored: _handleDataRestored,
                 onSettingsChanged: _handleSettingsChanged,
