@@ -802,7 +802,10 @@ class NutriDatabase {
 
   Future<int> createPatient(Patient patient) async {
     final db = await database;
-    return db.insert('patients', {
+    return db.insert('patients', patientValues(patient));
+  }
+
+  static Map<String, Object?> patientValues(Patient patient) => {
       'first_name': patient.firstName,
       'last_name': patient.lastName,
       'date_of_birth': patient.dateOfBirth?.toIso8601String(),
@@ -820,8 +823,7 @@ class NutriDatabase {
       'is_active': patient.isActive ? 1 : 0,
       'created_at': patient.createdAt.toIso8601String(),
       'updated_at': patient.updatedAt.toIso8601String(),
-    });
-  }
+    };
 
   Future<void> upsertNutritionTarget(NutritionTarget target) async {
     final db = await database;
