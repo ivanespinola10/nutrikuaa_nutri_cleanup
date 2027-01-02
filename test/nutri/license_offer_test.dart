@@ -12,7 +12,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: LocalAccessGate()));
     await tester.pumpAndSettle();
     expect(find.text('Empezar gratis'), findsOneWidget);
-    expect(find.text('Importar respaldo existente'), findsOneWidget);
+    expect(find.text('Ya tengo una copia de Nutri'), findsOneWidget);
     expect(find.textContaining('Comprar Premium'), findsNothing);
     expect(find.text('Ya tengo una licencia'), findsNothing);
   });
