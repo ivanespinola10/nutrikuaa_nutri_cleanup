@@ -58,7 +58,7 @@ class PatientRepository {
   Future<List<Patient>> search(
     String query, {
     bool activeOnly = true,
-    int limit = 100,
+    int? limit,
   }) async {
     final db = await database.database;
     final trimmed = query.trim();

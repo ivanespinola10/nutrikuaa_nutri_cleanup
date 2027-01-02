@@ -63,5 +63,10 @@ void main() {
     await repo.importPatients([], list, activeLimit:null);
     await expectLater(repo.importPatients([], list, activeLimit:null), throwsStateError);
     expect((await repo.importSnapshot()).map((p)=>p.firstName), ['Ana','Bea','Carla','Diana']);
+    final extra = List.generate(97, (i) => Patient(firstName:'Ficha $i', lastName:'QA'));
+    await repo.importPatients(await repo.importSnapshot(), extra, activeLimit:null);
+    final patients = await repo.search('');
+    expect(patients.length, 101);
+    expect(patients.any((p)=>p.firstName=='Ficha 96'), isTrue);
   });
 }

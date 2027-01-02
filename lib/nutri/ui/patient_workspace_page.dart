@@ -205,7 +205,7 @@ class _PatientWorkspacePageState extends State<PatientWorkspacePage> {
 
   Future<void> _refreshPatients({int? selectId}) async {
     try {
-      final patients = await _patients.search('', activeOnly: false, limit: 2147483647);
+      final patients = await _patients.search('', activeOnly: false);
       if (!mounted) return;
 
       var selected = selectId ?? _selectedPatientId;
@@ -388,9 +388,14 @@ class _PatientWorkspacePageState extends State<PatientWorkspacePage> {
         activeLimit: () => widget.access.maxActivePatients),
     );
     if (!mounted || count == null) return;
-    final list = await _patients.search('', activeOnly: false, limit: 2147483647);
-    if (!mounted) return;
-    setState(() => _patientList = list);
+    try {
+      final list = await _patients.search('', activeOnly: false);
+      if (!mounted) return;
+      setState(() => _patientList = list);
+    } catch (_) {
+      _message('Se guardaron $count fichas. Volvé a abrir Pacientes para verlas.');
+      return;
+    }
     _message('Pacientes importados: $count');
   }
 

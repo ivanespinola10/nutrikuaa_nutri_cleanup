@@ -301,7 +301,18 @@ async function verifyPersistedCiphertext(page) {
     await recoveryPage.getByText('Todavía no hay pacientes.', {exact: true}).waitFor({timeout: 45000});
     // A synthetic sentinel makes a destructive wrong-password regression fail
     // even if the imported patient is not yet present.
-    await createPatient(recoveryPage, sentinelFirstName, syntheticLastName);
+    await recoveryPage.getByRole('button', {name: 'Importar', exact: true}).click();
+    const [csvPicker] = await Promise.all([
+      recoveryPage.waitForEvent('filechooser', {timeout: 45000}),
+      recoveryPage.getByRole('button', {name: 'Elegir archivo', exact: true}).click(),
+    ]);
+    const row = sentinelFirstName + ';' + syntheticLastName;
+    await csvPicker.setFiles({name: 'synthetic.csv', mimeType: 'text/csv',
+      buffer: Buffer.from('Nombre;Apellido\n' + row + '\n' + row)});
+    await recoveryPage.getByRole('button', {name: 'Importar (1)', exact: true}).click({timeout: 45000});
+    await recoveryPage.getByText(sentinelFirstName + ' ' + syntheticLastName, {exact: false})
+      .first().waitFor({timeout: 45000});
+    console.log('Offline CSV import skipped the duplicate and saved the selected patient');
     await openSettings(recoveryPage);
     await chooseEncryptedBackup(recoveryPage, backup, wrongBackupPassword);
     await recoveryPage.getByText('No se pudo desbloquear el respaldo.', {exact: false})
