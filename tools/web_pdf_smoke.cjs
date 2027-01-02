@@ -138,6 +138,18 @@ async function reveal(page, locator, label) {
       .waitFor({timeout: 60000});
     console.log('Synthetic weekly plan with bundled catalog food created offline');
 
+    // Restart completely while still offline. The persisted patient is the
+    // only patient, and the saved plan is the only week in this synthetic vault.
+    // The PDF checks below independently confirm the persisted food and grams.
+    await page.reload({waitUntil: 'load', timeout});
+    await fillVerified(page, 'Contraseña local', password);
+    await button(page, 'Ingresar a mi espacio').click({timeout: 45000});
+    await navigate(page, 'Planificador');
+    await page.getByRole('group', {name: /^Resumen semanal Días con comidas: 1 de 7$/})
+      .waitFor({timeout: 60000});
+    console.log('Synthetic weekly plan recovered after offline restart');
+
+
     await button(page, 'Revisar y exportar').click({timeout: 45000});
     const generate = button(page, 'Generar vista previa PDF');
     if (premium) {
@@ -231,7 +243,7 @@ async function reveal(page, locator, label) {
       console.log('Premium four synthetic patients recovered offline');
     }
     assert.equal(external.length, 0, 'Unexpected external requests during PDF flow: ' + external.join(', '));
-    checkPolicy(premium ? 2 : 1);
+    checkPolicy(premium ? 3 : 2);
     await context.close();
   } catch (error) {
     if (page && !page.isClosed()) {
