@@ -7,6 +7,7 @@ on:
       - main
       - feature/public-beta-freemium
       - feature/local-first-dodo-launch
+      - codex/nutri-dodo-test-20261226
 
 concurrency:
   group: nutrikuaa-ci-${{ github.workflow }}-${{ github.ref }}
@@ -58,7 +59,7 @@ jobs:
       - name: Install dependencies
         run: |
           flutter pub get
-          if [[ "$GITHUB_REF_NAME" == "feature/local-first-dodo-launch" || "$GITHUB_HEAD_REF" == "feature/local-first-dodo-launch" || "$GITHUB_REF_NAME" == "main" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "feature/local-first-dodo-launch" || "$GITHUB_HEAD_REF" == "feature/local-first-dodo-launch" || "$GITHUB_REF_NAME" == "codex/nutri-dodo-test-20261226" || "$GITHUB_HEAD_REF" == "codex/nutri-dodo-test-20261226" || "$GITHUB_REF_NAME" == "main" ]]; then
             if grep -Eq '^  (firebase_|cloud_firestore|_flutterfire_)' pubspec.lock; then
               echo "Unexpected Firebase client package in commercial dependency graph"
               exit 1
