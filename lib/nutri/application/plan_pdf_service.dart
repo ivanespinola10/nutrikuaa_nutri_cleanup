@@ -283,7 +283,7 @@ class PlanPdfService {
           items.add(
             _ResolvedItem(
               label: recipe.recipe.name,
-              quantity: '${_number(servings)} ${labels.servings}',
+              quantity: '${_number(servings)} ${labels.servingLabel(servings)}',
             ),
           );
         }
@@ -393,7 +393,8 @@ class PlanPdfService {
         pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.end,
           children: [
-            pw.Text(
+            if (headline.toLowerCase() != labels.planTitle.toLowerCase())
+              pw.Text(
               labels.planTitle.toUpperCase(),
               style: pw.TextStyle(
                 fontSize: 12,
@@ -927,8 +928,9 @@ class _PdfLabels {
 
   String get partial => _t(es: 'parcial', en: 'partial', pt: 'parcial');
 
-  String get servings =>
-      _t(es: 'porción(es)', en: 'serving(s)', pt: 'porção(ões)');
+  String servingLabel(num count) => count == 1
+      ? _t(es: 'porción', en: 'serving', pt: 'porção')
+      : _t(es: 'porciones', en: 'servings', pt: 'porções');
 
   String get documentNotice => _t(
     es: 'Documento preparado con Nutrikuaa Nutri. La indicación final corresponde al profesional responsable.',

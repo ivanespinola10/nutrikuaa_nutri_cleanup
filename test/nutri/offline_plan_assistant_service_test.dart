@@ -71,6 +71,29 @@ void main() {
     return FoodSearchResults(professional: matches, official: const []);
   }
 
+  test('drafts skip industrial matches and rotate on request', () async {
+    final rejected = ['Egg, white, dried', 'HUEVO YEMA', 'Egg yolk',
+      'Clara de huevo deshidratada', 'Harina de almendras', 'Flour, almond',
+      'Rice, black, raw', 'Milk powder'];
+    final service = OfflinePlanAssistantService(search: (query) async {
+      final matches = await search(query);
+      return FoodSearchResults(professional: [
+        for (final name in rejected) food(name, 200, 10, 20, 8),
+        if (query == 'yogurt') food('Greek yogurt', 80, 8, 5, 3),
+        ...matches.professional,
+      ], official: const []);
+    });
+    for (var i = 0; i < 2; i++) {
+      final draft = await service.generate(OfflinePlanAssistantRequest(
+        prompt: 'práctico', variation: i,
+      ));
+      final items = draft.meals.expand((meal) => meal.items);
+      expect(items.any((item) => rejected.contains(item.food.name)), isFalse);
+      expect(items.every((item) => item.grams % 5 == 0), isTrue);
+      expect(items.first.food.name, i == 0 ? 'Egg' : 'Greek yogurt');
+    }
+  });
+
   test('creates a local draft with five meal slots when foods exist', () async {
     final service = OfflinePlanAssistantService(search: search);
     final draft = await service.generate(

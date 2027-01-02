@@ -69,7 +69,7 @@ async function openSettings(page) {
   await page.setViewportSize({width: 1440, height: 1200});
   await page.mouse.move(1000, 850);
   await page.mouse.wheel(0, 1200);
-  await page.getByRole('button', {name: 'Crear backup .nutrikuaa', exact: true})
+  await page.getByRole('button', {name: 'Guardar copia', exact: true})
     .waitFor({timeout: 45000});
 }
 async function startNewPatient(page) {
@@ -92,7 +92,7 @@ async function createPatient(page, firstName, lastName) {
 }
 async function downloadEncryptedBackup(page) {
   await openSettings(page);
-  await page.getByRole('button', {name: 'Crear backup .nutrikuaa', exact: true}).click();
+  await page.getByRole('button', {name: 'Guardar copia', exact: true}).click();
   await enterPassword(page, 'Contraseña del backup', backupPassword);
   await enterPassword(page, 'Confirmar contraseña', backupPassword);
   const [download] = await Promise.all([
@@ -138,7 +138,7 @@ async function downloadEncryptedBackup(page) {
 async function chooseEncryptedBackup(page, backup, value) {
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser', {timeout: 45000}),
-    page.getByRole('button', {name: 'Restaurar backup', exact: true}).click(),
+    page.getByRole('button', {name: 'Restaurar copia', exact: true}).click(),
   ]);
   await chooser.setFiles({name: backup.name, mimeType: 'application/octet-stream', buffer: backup.bytes});
   await enterPassword(page, 'Contraseña del backup', value);
@@ -212,12 +212,16 @@ async function verifyPersistedCiphertext(page) {
     activePage = competingPage;
     observe(competingPage);
     await competingPage.goto(origin + '/', {waitUntil: 'load', timeout});
-    await competingPage.getByText('No se pudo verificar el almacenamiento local.', {exact: false}).waitFor({timeout: 45000});
+    await competingPage.getByText('Nutri ya está abierto en otra pestaña', {exact: false}).waitFor({timeout: 45000});
     assert.equal(await competingPage.getByRole('textbox', {name: 'Contraseña local', exact: true}).count(), 0, 'Competing tab offered an unlock');
     assert.equal(await competingPage.getByRole('button', {name: 'Empezar gratis'}).count(), 0, 'Competing tab accessed the app');
     console.log('Competing tab blocked before clinical storage initialization');
-    await competingPage.close();
     await page.close();
+    await competingPage.getByRole('button', {name: 'Reintentar', exact: true}).click();
+    await competingPage.getByRole('button', {name: 'Ingresar a mi espacio', exact: true})
+      .waitFor({timeout: 45000});
+    console.log('Retry after lock release returns to password prompt');
+    await competingPage.close();
     await context.setOffline(true);
     const offlinePage = await context.newPage();
     activePage = offlinePage;

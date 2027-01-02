@@ -17,6 +17,17 @@ void main() {
     );
   });
 
+  test('Spanish milk label preserves fat and added vitamins', () {
+    final milk = Food(
+      name: 'Milk, lowfat, fluid, 1% milkfat, with added vitamin A and vitamin D',
+      sourceType: FoodSourceType.officialDatabase,
+      sourceName: 'USDA FoodData Central',
+    );
+    expect(PatientDocumentText.foodDisplayName(milk, 'es'),
+        'Leche parcialmente descremada (1 % de grasa) con vitaminas A y D');
+    expect(PatientDocumentText.foodDisplayName(milk, 'en'), milk.name);
+  });
+
   test('professional custom food keeps its original name', () {
     final food = Food(
       name: 'Chipa guasu de la casa',
@@ -42,8 +53,8 @@ void main() {
   });
 
   test('visible version is centralized', () {
-    expect(NutriBuildInfo.version, '1.0.0');
-    expect(NutriBuildInfo.displayLabel, 'RC · 1.0.0');
+    expect(NutriBuildInfo.version, '1.0.1');
+    expect(NutriBuildInfo.displayLabel, 'RC · 1.0.1');
   });
 
   test('curated FNDDS name does not mix Spanish and English', () {

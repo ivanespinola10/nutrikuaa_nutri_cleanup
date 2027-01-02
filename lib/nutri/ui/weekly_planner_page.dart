@@ -826,6 +826,7 @@ class _WeeklyPlannerPageState extends State<WeeklyPlannerPage> {
       useSafeArea: true,
       builder: (context) => OfflinePlanAssistantSheet(
         dayLabel: _dayLabel(_selectedDay),
+        dayIndex: _selectedDay,
         targetKcal: energyTarget > 0 ? energyTarget : null,
         targetProteinGrams: proteinTarget > 0 ? proteinTarget : null,
         targetCarbohydrateGrams: carbohydrateTarget > 0

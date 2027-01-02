@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../data/app_settings_repository.dart';
 import '../data/database_platform.dart';
+import '../data/vault_lock_exception.dart';
 import '../data/nutri_database.dart';
 import '../localization/nutri_i18n.dart';
 import 'local_access_gate.dart';
@@ -25,6 +26,7 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
   bool _loading = true;
+  bool _otherTab = false;
   bool _inspectionFailed = false;
   bool _hasNext = false;
   bool _exists = false;
@@ -67,10 +69,13 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
       final legacy = await legacyClinicalDatabaseExists();
       if (!mounted) return;
       setState(() { _exists = exists; _legacy = legacy; _loading = false; });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo verificar el almacenamiento local. Cierra otras pestañas de Nutrikuaa Nutri y utiliza Chrome o Edge en un perfil normal compatible con almacenamiento persistente. No se abrirán expedientes.';
+        _otherTab = error is VaultInUseException;
+        _error = _otherTab
+            ? 'Volvé a la otra pestaña de Nutri o guardá tu trabajo y cerrala. Después, reintentá acá. Podés dejar abiertas las demás páginas.'
+            : 'No se pudo verificar el almacenamiento local. Usá una ventana normal y evitá borrar los datos del sitio. No se abrirán expedientes.';
         _inspectionFailed = true;
         _loading = false;
       });
@@ -297,7 +302,7 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
         boxShadow: const [BoxShadow(color: Color(0x0c103e35), blurRadius: 28, offset: Offset(0, 8))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(_loading ? 'Preparando tu espacio…' : _inspectionFailed ? 'Revisá el almacenamiento'
+        Text(_loading ? 'Preparando tu espacio…' : _otherTab ? 'Nutri ya está abierto en otra pestaña' : _inspectionFailed ? 'Revisá el almacenamiento'
           : _exists ? 'Bienvenido de nuevo' : 'Creá tu espacio de trabajo',
           style: theme.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: ink)),
         if (!_loading && !_inspectionFailed) ...[
@@ -318,7 +323,11 @@ class _ClinicalVaultGateState extends State<ClinicalVaultGate> {
                   const LinearProgressIndicator(),
                 ] else if (_inspectionFailed) ...[
                   const SizedBox(height: 16),
-                  const Text('Cierra y vuelve a abrir esta página para volver a comprobar el almacenamiento.'),
+                  FilledButton.icon(
+                    onPressed: () => restartLockedSession(),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Reintentar'),
+                  ),
                 ] else ...[
                   const SizedBox(height: 16),
 

@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 class NutriBuildInfo {
   NutriBuildInfo._();
 
-  static const version = '1.0.0';
+  static const version = '1.0.1';
   static const stage = 'RC';
   // Only the verified web vault supports releases. Authentication and OPFS
   // checks still run on every open. Native, debug fixtures and pilots stay RC.

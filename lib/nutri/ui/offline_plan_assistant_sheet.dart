@@ -8,6 +8,7 @@ import '../localization/nutri_i18n.dart';
 
 class OfflinePlanAssistantSheet extends StatefulWidget {
   final String dayLabel;
+  final int dayIndex;
   final double? targetKcal;
   final double? targetProteinGrams;
   final double? targetCarbohydrateGrams;
@@ -19,6 +20,7 @@ class OfflinePlanAssistantSheet extends StatefulWidget {
   const OfflinePlanAssistantSheet({
     super.key,
     required this.dayLabel,
+    this.dayIndex = 0,
     required this.onApply,
     this.targetKcal,
     this.targetProteinGrams,
@@ -41,6 +43,7 @@ class _OfflinePlanAssistantSheetState extends State<OfflinePlanAssistantSheet> {
     text: '5 comidas, práctico y variado',
   );
 
+  int _generation = 0;
   OfflinePlanDraft? _draft;
   OfflinePlanValidationReport? _validation;
   String? _error;
@@ -97,6 +100,7 @@ class _OfflinePlanAssistantSheetState extends State<OfflinePlanAssistantSheet> {
       final draft = await _assistant.generate(
         OfflinePlanAssistantRequest(
           prompt: _prompt.text,
+          variation: widget.dayIndex + _generation,
           targetKcal: widget.targetKcal,
           targetProteinGrams: widget.targetProteinGrams,
         ),
@@ -104,6 +108,7 @@ class _OfflinePlanAssistantSheetState extends State<OfflinePlanAssistantSheet> {
       final validation = _validate(draft);
       if (mounted) {
         setState(() {
+          _generation++;
           _draft = draft;
           _validation = validation;
         });

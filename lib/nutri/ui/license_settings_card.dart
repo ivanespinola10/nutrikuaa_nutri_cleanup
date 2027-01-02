@@ -222,12 +222,17 @@ class _LicenseSettingsCardState extends State<LicenseSettingsCard> {
               const Text('Piloto privado · Solo datos ficticios. Desactivá esta instalación al terminar.'),
             if (canBuy) ...[
               const SizedBox(height: 8),
-              const Text('Pago único · Hasta 3 activaciones. Cada perfil de navegador '
-                  'puede usar una. Recibirás la clave por correo para activarla acá.'),
+              const Text('Una licencia, hasta 3 activaciones. Elegí dónde trabajás habitualmente. '
+                  'Activar en dos navegadores del mismo equipo usa dos activaciones. '
+                  'Recibirás la clave por correo.'),
               if (NutriLicenseConfig.isLoopbackQa)
                 const Text('Modo de prueba · Sin cobros reales.'),
             ] else if (!premium && !activationReady)
               const Text('Esta demo permite probar la versión gratuita.'),
+            if (premium && activationReady)
+              const Text('Para cambiar de equipo, primero guardá una copia. '
+                  'Desactivar instalación libera un lugar y conserva tus datos aquí. '
+                  'La copia no transfiere la licencia.'),
             if (_error != null) ...[
               const SizedBox(height: 8),
               SelectableText(

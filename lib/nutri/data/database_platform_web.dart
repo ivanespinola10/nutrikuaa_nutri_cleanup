@@ -6,6 +6,11 @@ import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 import 'package:web/web.dart' as web;
 
+import 'vault_lock_exception.dart';
+
+@JS('nutriVaultInUse')
+external JSBoolean _vaultInUse();
+
 @JS('nutriAcquireVaultLock')
 external JSPromise<JSBoolean> _acquireVaultLock();
 
@@ -68,7 +73,8 @@ Future<void> recoverDatabasePlatform() async {
 
 Future<void> _requireClinicalLock() async {
   if (!(await _acquireVaultLock().toDart).toDart) {
-    throw StateError('Close other Nutrikuaa Nutri tabs before unlocking.');
+    if (_vaultInUse().toDart) throw const VaultInUseException();
+    throw StateError('Local workspace lock unavailable.');
   }
 }
 
